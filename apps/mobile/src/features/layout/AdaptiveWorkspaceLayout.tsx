@@ -92,7 +92,10 @@ import {
   type WorkspaceDetailSheet,
 } from "./workspace/workspace-detail-selection";
 import { startOpeningDetail } from "./workspace/useSelectWorkspaceDetail";
-import { useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
+import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "./workspace/WorkspaceTabsContext";
 import { HomeListOptionsProvider } from "../home/home-list-options";
 import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
 import { newTaskDestination, newTaskFilteredProject } from "../threads/new-task-project-selection";
@@ -279,16 +282,18 @@ function AdaptiveWorkspaceLayoutContent(
   const nativeMetrics = useNativeLayoutMetrics();
   const { width: viewportWidth, height } = nativeMetrics ?? windowDimensions;
   const pathname = props.pathname;
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
   // Settings, Usage, Workflows, and Git Explorer occupy the workspace rather than a list/detail pair.
+  const selectedTabIsPage = useWorkspaceTabsSelector(
+    (state) =>
+      state.selectedTab === "usage" ||
+      state.selectedTab === "workflows" ||
+      state.selectedTab === "gitExplorer",
+  );
   const androidSettingsOpen = useAndroidWorkspaceRoot()?.settingsOpen ?? false;
   const safeAreaInsets = useSafeAreaInsets();
   const workspacePage =
-    Platform.OS === "android" &&
-    (androidSettingsOpen ||
-      workspace?.state.selectedTab === "usage" ||
-      workspace?.state.selectedTab === "workflows" ||
-      workspace?.state.selectedTab === "gitExplorer");
+    Platform.OS === "android" && (androidSettingsOpen || selectedTabIsPage === true);
   const navigation = useNavigation();
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
   const [fileInspectorPreferredVisible, setFileInspectorPreferredVisible] = useState(true);
