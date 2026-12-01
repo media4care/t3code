@@ -3,11 +3,9 @@ import type { InsightRecommendation } from "@t3tools/contracts";
 import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
-import { REVIEW_MONO_FONT_FAMILY } from "../review/reviewDiffRendering";
 
 const MARKS = { add: "+", remove: "−", context: " " } as const;
 const SPOKEN = { add: "Added: ", remove: "Removed: ", context: "" } as const;
-const MONO = { fontFamily: REVIEW_MONO_FONT_FAMILY };
 
 /** A recommendation's change: its exact diff where it has one, else the prose describing it. */
 export function InsightsChange({
@@ -28,7 +26,7 @@ export function InsightsChange({
           </Text>
         ) : null}
         {recommendation.targetFile ? (
-          <Text selectable style={MONO} className="text-xs text-foreground-muted">
+          <Text selectable className="font-mono text-xs text-foreground-muted">
             {recommendation.targetFile}
           </Text>
         ) : null}
@@ -40,7 +38,7 @@ export function InsightsChange({
         // oxlint-disable-next-line react/no-array-index-key -- one file can have several edits
         <View key={position} className="overflow-hidden rounded-xl border border-border-subtle">
           <View className="gap-1 border-b border-border-subtle bg-subtle px-3 py-2">
-            <Text selectable style={MONO} className="text-xs text-foreground">
+            <Text selectable className="font-mono text-xs text-foreground">
               {file.file}
             </Text>
             {file.created ? <Text className="text-xs text-foreground-muted">New file</Text> : null}
@@ -59,16 +57,15 @@ export function InsightsChange({
                 )}
               >
                 <Text
-                  style={MONO}
                   className={cn(
-                    "w-6 text-center text-xs",
+                    "w-6 text-center font-mono text-xs",
                     row.kind === "add" && "text-adaptive-emerald-600-400",
                     row.kind === "remove" && "text-adaptive-rose-600-400",
                   )}
                 >
                   {MARKS[row.kind]}
                 </Text>
-                <Text selectable style={MONO} className="flex-1 pr-3 text-xs text-foreground">
+                <Text selectable className="flex-1 pr-3 font-mono text-xs text-foreground">
                   {row.text}
                 </Text>
               </View>
