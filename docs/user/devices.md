@@ -43,7 +43,7 @@ Use simulators/emulators on another macOS or Linux machine (e.g., a Mac build ho
 
 ## Simlock hosts (alpha)
 
-Connect to a [Simlock](https://incubator.callstack.com/simlock/) device pool (requires Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled`):
+Connect to a [Simlock](https://incubator.callstack.com/simlock/) device pool (requires Simlock 0.9.0 or later with `capabilities.agent-device.enabled`, `capabilities.stream.enabled`, and `capabilities.input.enabled`; without `agent-device`, opening any device fails with `404 Not Found`):
 
 1. Enable **Settings → Labs → Simlock device hosts (alpha)** and **Settings → Devices → Use devices**.
 2. Choose **Add source → Simlock pool** with an agent token (`simlock --gateway token create --role agent`) over HTTPS or Tailscale (give each T3 server its own token; treat it like worker shell access).
