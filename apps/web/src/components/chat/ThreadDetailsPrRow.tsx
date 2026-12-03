@@ -1,7 +1,7 @@
 import { resolvePullRequestDetailChecks } from "@t3tools/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var, select, plural, part as gtPart } from "gt-react";
 import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChangeBreakdownStat";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -226,8 +226,8 @@ export function ThreadDetailsPrRow({
     writeHandoffToComposer(composerTarget, task);
     toastManager.add({
       type: "success",
-      title: gt("Added to the composer"),
-      description: gt("The task is in the composer. Read it over, then send."),
+      title: gt`Added to the composer`,
+      description: gt`The task is in the composer. Read it over, then send.`,
     });
   };
 
@@ -315,36 +315,53 @@ export function ThreadDetailsPrRow({
   const title = (detail?.title ?? pr?.title)?.trim();
   const openAriaLabel =
     stateLabel && title
-      ? gt(
-          "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}, {state}: {title}",
-          { term, number, state: stateLabel, title },
-        )
+      ? gt`${select(
+          { term },
+          {
+            mr: "Merge request",
+            cr: "Change request",
+            other: "Pull request",
+          },
+        )} #${{ number }}, ${{ state: stateLabel }}: ${{ title }}`
       : stateLabel
-        ? gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}, {state}",
-            { term, number, state: stateLabel },
-          )
+        ? gt`${select(
+            { term },
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )} #${{ number }}, ${{ state: stateLabel }}`
         : title
-          ? gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}: {title}",
-              { term, number, title },
-            )
-          : gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}",
-              { term, number },
-            );
+          ? gt`${select(
+              { term },
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} #${{ number }}: ${{ title }}`
+          : gt`${select(
+              { term },
+              {
+                mr: "Merge request",
+                cr: "Change request",
+                other: "Pull request",
+              },
+            )} #${{ number }}`;
 
   const rowTooltip =
     detail === null || statePresentation === null ? (
       <TooltipPopup side="top">
         {status?.tooltip ??
-          gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}",
+          gt`${select(
+            { term },
             {
-              term,
-              number,
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
             },
-          )}
+          )} #${{ number }}`}
       </TooltipPopup>
     ) : (
       <TooltipPopup
@@ -402,10 +419,13 @@ export function ThreadDetailsPrRow({
             <div className="flex min-w-0 items-center gap-2">
               <FileDiffIcon className="size-3 shrink-0 stroke-muted-foreground" />
               <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
-                {gt("{count, plural, one {{formatted} file} other {{formatted} files}}", {
-                  count: detail.changedFiles,
-                  formatted: detail.changedFiles.toLocaleString(),
-                })}
+                {gt`${plural(
+                  { count: detail.changedFiles },
+                  {
+                    one: gtPart`${{ formatted: detail.changedFiles.toLocaleString() }} file`,
+                    other: gtPart`${{ formatted: detail.changedFiles.toLocaleString() }} files`,
+                  },
+                )}`}
                 <PullRequestDiffStat additions={detail.additions} deletions={detail.deletions} />
               </div>
             </div>
@@ -446,15 +466,19 @@ export function ThreadDetailsPrRow({
         }
       : rowAction === "ready"
         ? {
-            label: gt("Ready", { $context: "verb, marks a draft pull request ready for review" }),
-            pendingLabel: gt("Marking..."),
+            label: gt({ context: "verb, marks a draft pull request ready for review" })`Ready`,
+            pendingLabel: gt`Marking...`,
             pending: actionPending,
             destructive: false,
             suffix: null,
-            tooltip: gt(
-              "Mark this {term, select, mr {merge request} cr {change request} other {pull request}} as ready for review",
+            tooltip: gt`Mark this ${select(
               { term },
-            ),
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )} as ready for review`,
             onClick: () => void perform("ready"),
           }
         : rowAction === "rebase-and-merge"
@@ -518,7 +542,7 @@ export function ThreadDetailsPrRow({
             size="sm"
             part={part}
             className="group/watch"
-            aria-label={gt("Stop watching #{number}", { number })}
+            aria-label={gt`Stop watching #${{ number }}`}
             onClick={onStopWatching}
           />
         }
