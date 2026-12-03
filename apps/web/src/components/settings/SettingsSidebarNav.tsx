@@ -160,11 +160,11 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     {
       to: "/releases",
       icon: PackageIcon,
-      label: gt("Releases"),
-      badge: releasesRejected ? gt("Review rejected") : null,
+      label: gt`Releases`,
+      badge: releasesRejected ? gt`Review rejected` : null,
     },
-    { to: "/insights", icon: LightbulbIcon, label: gt("Insights"), badge: null },
-    { to: "/usage", icon: ChartNoAxesColumnIcon, label: gt("Usage"), badge: null },
+    { to: "/insights", icon: LightbulbIcon, label: gt`Insights`, badge: null },
+    { to: "/usage", icon: ChartNoAxesColumnIcon, label: gt`Usage`, badge: null },
   ] as const;
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;

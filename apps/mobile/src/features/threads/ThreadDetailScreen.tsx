@@ -556,13 +556,13 @@ function ThreadDetailBody(
     resolveSubagentPillSegment(turnSubagents, messages) ??
     (agentCount > 0
       ? {
-          label: gt("Agents", { $context: "pill opening the thread's agents" }),
-          accessibilityLabel: gt("Agents from earlier turns"),
+          label: gt({ context: "pill opening the thread's agents" })`Agents`,
+          accessibilityLabel: gt`Agents from earlier turns`,
         }
       : loopTickets?.length
         ? {
-            label: gt("Agents", { $context: "pill opening the thread's agents" }),
-            accessibilityLabel: gt("Agents and engineering loop"),
+            label: gt({ context: "pill opening the thread's agents" })`Agents`,
+            accessibilityLabel: gt`Agents and engineering loop`,
           }
         : null);
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);

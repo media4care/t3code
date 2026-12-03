@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MonitorSmartphoneIcon, RefreshCwIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import type { DeviceSimlockInventory, EnvironmentId } from "@t3tools/contracts";
 import { qaWhen } from "@t3tools/client-runtime/qa";
 import { androidReleaseForApiLevel } from "@t3tools/shared/qaDevices";
@@ -11,18 +11,18 @@ import { Button } from "../ui/button";
 import { ThreadContextChip } from "../ThreadContextChip";
 import { DEVICE_FORM_FACTOR_ICONS } from "./deviceIcons";
 
-const stateLabels: Record<string, string> = {
-  ready: msg("Available", { $context: "device state" }),
-  leased: msg("Leased", { $context: "device state" }),
-  provisioning: msg("Starting", { $context: "device state" }),
-  reclaiming: msg("Returning", { $context: "device state, going back to the pool" }),
-  quarantined: msg("Quarantined", { $context: "device state" }),
-  absent: msg("Absent", { $context: "device state" }),
-  shutdown: msg("Stopped", { $context: "device state" }),
-  connected: msg("Connected", { $context: "device state" }),
-  unauthorized: msg("Unauthorized", { $context: "device state" }),
-  offline: msg("Offline", { $context: "device state" }),
-  "no permissions": msg("No permission", { $context: "device state" }),
+const stateLabels: Record<string, string | Msg> = {
+  ready: msg({ context: "device state" })`Available`,
+  leased: msg({ context: "device state" })`Leased`,
+  provisioning: msg({ context: "device state" })`Starting`,
+  reclaiming: msg({ context: "device state, going back to the pool" })`Returning`,
+  quarantined: msg({ context: "device state" })`Quarantined`,
+  absent: msg({ context: "device state" })`Absent`,
+  shutdown: msg({ context: "device state" })`Stopped`,
+  connected: msg({ context: "device state" })`Connected`,
+  unauthorized: msg({ context: "device state" })`Unauthorized`,
+  offline: msg({ context: "device state" })`Offline`,
+  "no permissions": msg({ context: "device state" })`No permission`,
 };
 type InventoryDevice = DeviceSimlockInventory["devices"][number];
 
@@ -161,7 +161,7 @@ export function QaSimlockNote({
   }
   return (
     <section
-      aria-label={gt("Devices from Simlock")}
+      aria-label={gt`Devices from Simlock`}
       className="min-w-0 rounded-xl border border-border bg-card p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -209,7 +209,7 @@ export function QaSimlockNote({
             )}
           </p>
           <div className="mt-4 grid gap-5 @3xl/qa:grid-cols-2">
-            <section aria-label={gt("Physical devices")}>
+            <section aria-label={gt`Physical devices`}>
               <h4 className="text-sm font-semibold">
                 <T>
                   Physical devices (<Var>{physical.length}</Var>)
@@ -226,7 +226,7 @@ export function QaSimlockNote({
                 </p>
               )}
             </section>
-            <section aria-label={gt("Simulator and emulator instances")}>
+            <section aria-label={gt`Simulator and emulator instances`}>
               <h4 className="text-sm font-semibold">
                 <T>
                   Simulators and emulators (<Var>{virtual.length}</Var>)
@@ -242,10 +242,13 @@ export function QaSimlockNote({
               )}
               {inventory.hiddenDeletedCount > 0 && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {gt(
-                    "{count, plural, =1 {{count} deleted instance hidden.} other {{count} deleted instances hidden.}}",
+                  {gt`${plural(
                     { count: inventory.hiddenDeletedCount },
-                  )}
+                    {
+                      "=1": part`${{ count: inventory.hiddenDeletedCount }} deleted instance hidden.`,
+                      other: part`${{ count: inventory.hiddenDeletedCount }} deleted instances hidden.`,
+                    },
+                  )}`}
                 </p>
               )}
             </section>
@@ -264,8 +267,8 @@ export function QaSimlockNote({
               </T>
             </p>
             <input
-              aria-label={gt("Search device models")}
-              placeholder={gt("Search models…")}
+              aria-label={gt`Search device models`}
+              placeholder={gt`Search models…`}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="mt-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -286,7 +289,7 @@ export function QaSimlockNote({
                             ·{" "}
                             {model.runtimes.length
                               ? model.runtimes.join(", ")
-                              : gt("Runtime not installed")}
+                              : gt`Runtime not installed`}
                           </span>
                         </li>
                       ))}

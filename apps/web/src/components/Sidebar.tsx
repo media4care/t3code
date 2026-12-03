@@ -3861,7 +3861,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 key="pinned-shelf-header"
                                 marker="pinned-header"
                                 className={cn(bottomAnchor)}
-                                label={gt("Pinned", { $context: "sidebar section" })}
+                                label={gt({ context: "sidebar section" })`Pinned`}
                                 count={pinnedThreads.length}
                                 dragging={from !== null}
                                 isDropTarget={dragTargetSection === "pinned"}
@@ -3885,7 +3885,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionPlaceholder
                               key="pinned-placeholder"
                               marker="pinned-placeholder"
-                              label={gt("Pinned", { $context: "sidebar section" })}
+                              label={gt({ context: "sidebar section" })`Pinned`}
                               showHint={
                                 from !== null &&
                                 (visiblePinnedThreads.length === 0 ||
@@ -3903,7 +3903,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="settled-shelf-header"
                               marker="settled-header"
-                              label={gt("Settled", { $context: "sidebar section" })}
+                              label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
                               dragging={from !== null}
                               isDropTarget={dragTargetSection === "settled"}

@@ -71,7 +71,7 @@ export function WorkspaceTabToolbarButtons() {
       <Toolbar.Button
         identifier="workspace-tab-settings"
         accessibilityLabel={
-          badgedTab === "settings" ? rejectedTabLabel(gt("Settings")) : gt("Settings")
+          badgedTab === "settings" ? rejectedTabLabel(gt`Settings`) : gt`Settings`
         }
         badge={badgedTab === "settings" ? REJECTED_BADGE : undefined}
         icon="gearshape"

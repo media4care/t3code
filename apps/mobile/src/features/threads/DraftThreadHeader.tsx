@@ -46,7 +46,7 @@ export function DraftThreadHeader(props: {
     });
   };
   const requiresThread = () =>
-    Dialog.alert(gt("Available after the first message"), gt("This action needs a saved thread."));
+    Dialog.alert(gt`Available after the first message`, gt`This action needs a saved thread.`);
   const gitExplorerTarget = props.cwd
     ? { projectId: String(props.project.id), worktreePath: props.cwd }
     : undefined;

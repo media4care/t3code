@@ -236,7 +236,7 @@ export function mergeUnavailableReason(
   if (pr.mergeability === "conflicting")
     return resolve(msg("Resolve the branch conflicts before merging."));
   if (pr.baseComparison === "behind")
-    return resolve(msg("Rebase onto {branch} before merging.", { branch: pr.baseBranch }));
+    return resolve(msg`Rebase onto ${{ branch: pr.baseBranch }} before merging.`);
   if (!allowedMergeMethods(pr).length)
     return resolve(msg("This repository has no available merge methods."));
   return null;

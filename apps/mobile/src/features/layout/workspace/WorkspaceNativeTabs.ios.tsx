@@ -246,7 +246,7 @@ export function WorkspaceNativeTabs(props: {
             const settings = slot === "settings";
             const tab = settings ? (overflow ?? selectedTab) : primaryTabs[index];
             if (!tab) return null;
-            const label = settings ? gt("Settings") : m(WORKSPACE_TAB_LABELS[tab]);
+            const label = settings ? gt`Settings` : m(WORKSPACE_TAB_LABELS[tab]);
             const badged = badgedTab === (settings ? "settings" : tab);
             return (
               <Tabs.Screen

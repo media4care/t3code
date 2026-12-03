@@ -302,8 +302,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           {/* Releases, Insights and Usage live in Settings, so Releases' badge shows here. */}
           <SidebarUtilityItem
             icon={<SettingsIcon />}
-            label={releasesRejected ? gt("Settings, Releases review rejected") : gt("Settings")}
-            tooltip={releasesRejected ? gt("Settings · Releases review rejected") : gt("Settings")}
+            label={releasesRejected ? gt`Settings, Releases review rejected` : gt`Settings`}
+            tooltip={releasesRejected ? gt`Settings · Releases review rejected` : gt`Settings`}
             badge={releasesRejected}
             onClick={handleSettingsClick}
           />
@@ -323,7 +323,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
           <SidebarUtilityItem
             icon={<GitForkIcon />}
-            label={gt("Git Explorer")}
+            label={gt`Git Explorer`}
             onClick={handleGitExplorerClick}
           />
           <SidebarUtilityItem

@@ -450,7 +450,7 @@ export function ThreadDetailsPrRow({
       ? {
           label:
             rowAction === "resolve"
-              ? gt("Resolve", { $context: "verb, resolves merge conflicts" })
+              ? gt({ context: "verb, resolves merge conflicts" })`Resolve`
               : "Rebase",
           pendingLabel: "Rebasing...",
           pending: rebaseLaunch.launching,
@@ -493,36 +493,46 @@ export function ThreadDetailsPrRow({
             }
           : rowAction === "fix"
             ? {
-                label: gt("Fix", { $context: "verb, fixes failing checks" }),
-                pendingLabel: gt("Fix", { $context: "verb, fixes failing checks" }),
+                label: gt({ context: "verb, fixes failing checks" })`Fix`,
+                pendingLabel: gt({ context: "verb, fixes failing checks" })`Fix`,
                 pending: handoff === "findings",
                 destructive: true,
                 suffix:
                   handoff === "findings" ? (
-                    <Spinner size="xs" aria-label={gt("Preparing fix")} />
+                    <Spinner size="xs" aria-label={gt`Preparing fix`} />
                   ) : (
                     newThreadSuffix
                   ),
                 tooltip:
                   composerTarget === undefined
-                    ? gt("Fix the failing checks in a new thread")
-                    : gt("Fix the failing checks in this thread"),
+                    ? gt`Fix the failing checks in a new thread`
+                    : gt`Fix the failing checks in this thread`,
                 onClick: startFixChecks,
               }
             : rowAction === "merge"
               ? {
-                  label: gt("Merge", { $context: "verb, merges a pull request" }),
-                  pendingLabel: gt("Merging..."),
+                  label: gt({ context: "verb, merges a pull request" })`Merge`,
+                  pendingLabel: gt`Merging...`,
                   pending: actionPending,
                   destructive: false,
                   suffix: null,
-                  tooltip: gt(
-                    "Merge this {term, select, mr {merge request} cr {change request} other {pull request}} ({method, select, merge {merge} squash {squash} rebase {rebase} fastForward {fast-forward} other {merge}})",
+                  tooltip: gt`Merge this ${select(
+                    { term },
                     {
-                      term,
-                      method: mergeMethodKey,
+                      mr: "merge request",
+                      cr: "change request",
+                      other: "pull request",
                     },
-                  ),
+                  )} (${select(
+                    { method: mergeMethodKey },
+                    {
+                      merge: "merge",
+                      squash: "squash",
+                      rebase: "rebase",
+                      fastForward: "fast-forward",
+                      other: "merge",
+                    },
+                  )})`,
                   onClick: () => {
                     setArmedMergeHead(detail?.headSha);
                     setConfirmingMerge(true);
@@ -674,21 +684,28 @@ export function ThreadDetailsPrRow({
               <AlertDialogTitle>
                 {rowAction === "rebase-and-merge"
                   ? `Rebase and merge ${terminology.singular}?`
-                  : gt(
-                      "Merge {term, select, mr {merge request} cr {change request} other {pull request}}?",
+                  : gt`Merge ${select(
                       { term },
-                    )}
+                      {
+                        mr: "merge request",
+                        cr: "change request",
+                        other: "pull request",
+                      },
+                    )}?`}
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {rowAction === "rebase-and-merge"
                   ? `This rebases #${number} onto ${detail?.baseBranch} and merges it using ${selectedMergeMethod} once checks pass on the rebased branch.`
-                  : gt(
-                      "This merges #{number} using {method, select, merge {merge} squash {squash} rebase {rebase} fastForward {fast-forward} other {merge}}.",
+                  : gt`This merges #${{ number }} using ${select(
+                      { method: mergeMethodKey },
                       {
-                        number,
-                        method: mergeMethodKey,
+                        merge: "merge",
+                        squash: "squash",
+                        rebase: "rebase",
+                        fastForward: "fast-forward",
+                        other: "merge",
                       },
-                    )}
+                    )}.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

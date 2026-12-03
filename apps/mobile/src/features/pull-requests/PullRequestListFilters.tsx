@@ -310,7 +310,7 @@ export function usePullRequestListFilters(props: {
             },
             {
               id: "projects",
-              title: m(msg("Repository", { $context: "filter menu" })),
+              title: m(msg({ context: "filter menu" })`Repository`),
               subactions: projectActions,
             },
             {
@@ -359,7 +359,7 @@ export function usePullRequestListFilters(props: {
               project.id === value.projectId &&
               project.environmentId === value.projectEnvironmentId,
           )?.title
-        : undefined) ?? m(msg("Repository", { $context: "filter menu" })),
+        : undefined) ?? m(msg({ context: "filter menu" })`Repository`),
     projectActions,
     projectActive: Boolean(value.projectId),
     state: value.state,
@@ -427,7 +427,7 @@ export function PullRequestListFilters(props: {
       <ListFilterMenu
         label={props.filters.projectLabel}
         active={props.filters.projectActive}
-        accessibilityLabel={gt("Filter by repository")}
+        accessibilityLabel={gt`Filter by repository`}
         actions={props.filters.projectActions}
         onSelect={select}
       />

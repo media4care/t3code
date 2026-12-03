@@ -319,7 +319,7 @@ function useOverflowRows(): SettingsListRow[] {
     id: tab,
     icon: NAVIGATION_TAB_ICONS[tab],
     label: m(WORKSPACE_TAB_LABELS[tab]),
-    value: tab === "releases" && releasesRejected ? gt("Review rejected") : undefined,
+    value: tab === "releases" && releasesRejected ? gt`Review rejected` : undefined,
     onPress: () => selectTab(tab),
   }));
 }

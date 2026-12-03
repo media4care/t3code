@@ -179,7 +179,7 @@ export function PullRequestRebaseButton({
   onRebase: () => void;
 }) {
   const gt = useGT();
-  const label = pending ? "Rebasing..." : conflicting ? gt("Resolve conflicts") : "Rebase";
+  const label = pending ? "Rebasing..." : conflicting ? gt`Resolve conflicts` : "Rebase";
   return (
     <SharedTooltipTrigger
       render={
