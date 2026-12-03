@@ -4,6 +4,7 @@ import {
   type QaRun,
   type QaRunStatus,
   type QaSuite,
+  qaSuiteLanes,
 } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 import {
@@ -15,6 +16,7 @@ import {
   qaDeviceCoverage,
   qaGroupSuiteIds,
   qaGroupSummary,
+  qaLaneDeviceLabel,
   qaLaneSections,
   qaLanesHeadline,
   qaProjects,
@@ -121,6 +123,18 @@ it("sums up a suite run per device from each lane's latest run, ignoring older s
     ["SW + HW", "android/swAndHw"],
   ]);
   expect(qaRunTitle(ios)).toBe("Phone flows · iOS phone · SW only");
+
+  const benches: QaSuite = {
+    id: "benches",
+    name: "Bench flows",
+    command: "maestro test",
+    runPer: "device",
+    devices: [
+      { id: "t515", platform: "android", type: "physical", defaultDevice: "SM-T515", os: ["11"] },
+      { id: "kickpi", platform: "android", type: "physical", defaultDevice: "KP1" },
+    ],
+  };
+  expect(qaSuiteLanes(benches).map(qaLaneDeviceLabel)).toEqual(["SM-T515 · Android 11", "KP1"]);
 
   const failed = { ...ios, status: "failed" as const, exitCode: 1 };
   expect(qaLanesHeadline(qaDashboard([phones], [...passed, failed]).entries[0]!.lanes)).toBe(

@@ -11,6 +11,8 @@ import {
   qaDeviceAssignments,
   qaDeviceRequirementLabel,
   qaDeviceUnavailableReason,
+  qaSimlockOsLabel,
+  qaSimlockRequirementDevices,
 } from "./qaDevices.ts";
 
 const device = (value: Pick<DevicePoolEntry, "key" | "name"> & Partial<DevicePoolEntry>) => ({
@@ -160,5 +162,43 @@ describe("androidReleaseForApiLevel", () => {
       "15",
     ]);
     expect(androidReleaseForApiLevel("99")).toBeNull();
+  });
+});
+
+describe("qaSimlockRequirementDevices", () => {
+  const simlock = (id: string, name: string, version: string, physical = true) => ({
+    id,
+    name,
+    platform: "android" as const,
+    version,
+    physical,
+    enrolled: true,
+    simlockState: null,
+    state: "ready",
+    detail: "",
+  });
+  const lab = [
+    simlock("R52N51B9Y0L", "SM-T515", "30"),
+    simlock("R52N509YMQY", "SM-T515", "28"),
+    simlock("R9TR204800J", "SM-T505", "31"),
+    simlock("emulator-5554", "SM-T515", "35", false),
+  ];
+
+  it("finds every physical device of the model a lane names", () => {
+    const found = qaSimlockRequirementDevices(
+      { platform: "android", type: "physical", defaultDevice: "SM-T515" },
+      lab,
+    );
+    expect(found.map((entry) => [entry.id, qaSimlockOsLabel(entry)])).toEqual([
+      ["R52N51B9Y0L", "Android 11 · API 30"],
+      ["R52N509YMQY", "Android 9 · API 28"],
+    ]);
+  });
+
+  it("leaves virtual lanes and lanes without a model alone", () => {
+    expect(
+      qaSimlockRequirementDevices({ platform: "android", defaultDevice: "SM-T515" }, lab),
+    ).toEqual([]);
+    expect(qaSimlockRequirementDevices({ platform: "android", type: "physical" }, lab)).toEqual([]);
   });
 });

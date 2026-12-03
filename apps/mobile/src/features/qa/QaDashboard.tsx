@@ -32,6 +32,7 @@ import {
   type qaDashboard,
 } from "@t3tools/client-runtime/qa";
 import type {
+  DeviceSimlockInventory,
   EnvironmentId,
   ProjectId,
   QaApp,
@@ -40,7 +41,11 @@ import type {
   QaSnapshot,
   QaTestKind,
 } from "@t3tools/contracts";
-import { qaOsLabel } from "@t3tools/shared/qaDevices";
+import {
+  qaOsLabel,
+  qaSimlockOsLabel,
+  qaSimlockRequirementDevices,
+} from "@t3tools/shared/qaDevices";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -78,6 +83,8 @@ type Icons = Readonly<Record<string, string>>;
 interface RunActions {
   environmentId: EnvironmentId;
   projectId: ProjectId;
+  /** Simlock's devices, which physical lanes name by model; empty without Simlock or while it loads. */
+  simlockDevices: DeviceSimlockInventory["devices"];
   canRun: boolean;
   canCancel: boolean;
   onRun: (id: string, lanes?: ReadonlyArray<string>) => void;
@@ -720,6 +727,7 @@ function SuiteRow({
           }}
           onRun={(lane) => runLanes([lane])}
           onView={actions.onView}
+          simlockDevices={actions.simlockDevices}
         />
       ) : null}
     </View>
@@ -837,6 +845,36 @@ function DeviceKind({ device }: { device: QaRunDevice }) {
   );
 }
 
+const SIMLOCK_STATES: Readonly<Record<string, string>> = {
+  ready: "Available",
+  leased: "Leased",
+  provisioning: "Starting",
+  reclaiming: "Returning",
+  quarantined: "Quarantined",
+  absent: "Absent",
+  shutdown: "Stopped",
+  connected: "Connected",
+  unauthorized: "Unauthorized",
+  offline: "Offline",
+  "no permissions": "No permission",
+};
+
+/** Whether QA can lease a Simlock device now, as the web inventory shows it. */
+function SimlockState({ device }: { device: RunActions["simlockDevices"][number] }) {
+  const ready = device.state === "ready" && device.enrolled === true;
+  return (
+    <View
+      className={`rounded px-1.5 py-px ${ready ? "bg-adaptive-emerald-500-a12-a16" : "bg-subtle"}`}
+    >
+      <Text
+        className={`font-t3-medium text-[11px] ${ready ? "text-adaptive-emerald-700-300" : "text-foreground-muted"}`}
+      >
+        {SIMLOCK_STATES[device.state] ?? device.state}
+      </Text>
+    </View>
+  );
+}
+
 function LaneRows({
   lanes,
   canRun,
@@ -845,6 +883,7 @@ function LaneRows({
   onSelect,
   onRun,
   onView,
+  simlockDevices,
 }: {
   lanes: ReadonlyArray<QaLaneResult>;
   canRun: boolean;
@@ -853,6 +892,7 @@ function LaneRows({
   onSelect: (lane: string) => void;
   onRun: (lane: string) => void;
   onView: (id: string) => void;
+  simlockDevices: RunActions["simlockDevices"];
 }) {
   return (
     <View className="pb-2">
@@ -865,6 +905,7 @@ function LaneRows({
           ) : null}
           {section.lanes.map((result) => {
             const { lane, run, outcome } = result;
+            const leasable = qaSimlockRequirementDevices(lane.requirement, simlockDevices);
             const label = qaLaneLabel(lane);
             const icon = outcome === "running" ? null : LANE_ICONS[outcome];
             const busy = outcome === "running" || outcome === "queued";
@@ -919,18 +960,41 @@ function LaneRows({
                       <Text numberOfLines={1} className="font-t3-medium text-sm">
                         {qaLaneDeviceLabel(lane)}
                       </Text>
-                      {run?.devices?.map((device) => (
-                        <View
-                          key={device.deviceId}
-                          className="flex-row flex-wrap items-center gap-1.5"
-                        >
-                          <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
-                            {device.name}
-                            {device.version && !lane.os ? ` · ${device.version}` : ""}
-                          </Text>
-                          <DeviceKind device={device} />
-                        </View>
-                      ))}
+                      {leasable.length
+                        ? leasable.map((candidate) => (
+                            <View
+                              key={candidate.id}
+                              className="flex-row flex-wrap items-center gap-1.5"
+                            >
+                              <SimlockState device={candidate} />
+                              <Text
+                                numberOfLines={1}
+                                className="shrink text-xs text-foreground-muted"
+                              >
+                                {lane.os
+                                  ? candidate.id
+                                  : `${qaSimlockOsLabel(candidate)} · ${candidate.id}`}
+                              </Text>
+                            </View>
+                          ))
+                        : null}
+                      {leasable.length
+                        ? null
+                        : run?.devices?.map((device) => (
+                            <View
+                              key={device.deviceId}
+                              className="flex-row flex-wrap items-center gap-1.5"
+                            >
+                              <Text
+                                numberOfLines={1}
+                                className="shrink text-xs text-foreground-muted"
+                              >
+                                {device.name}
+                                {device.version && !lane.os ? ` · ${device.version}` : ""}
+                              </Text>
+                              <DeviceKind device={device} />
+                            </View>
+                          ))}
                       <Text className={`text-xs ${TONES[outcome].text}`}>{headline}</Text>
                       {run?.note && outcome !== "passed" && !busy ? (
                         <Text className="text-xs text-foreground-muted">{run.note}</Text>

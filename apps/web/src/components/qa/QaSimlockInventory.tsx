@@ -3,7 +3,7 @@ import { MonitorSmartphoneIcon, RefreshCwIcon } from "lucide-react";
 import { msg, part, plural, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import type { DeviceSimlockInventory, EnvironmentId } from "@t3tools/contracts";
 import { qaWhen } from "@t3tools/client-runtime/qa";
-import { androidReleaseForApiLevel } from "@t3tools/shared/qaDevices";
+import { qaSimlockOsLabel } from "@t3tools/shared/qaDevices";
 import { deviceEnvironment } from "../../state/device";
 import { useEnvironmentQuery } from "../../state/query";
 import { Badge } from "../ui/badge";
@@ -34,15 +34,6 @@ const formFactorLabels = {
   watch: msg("Watch"),
   other: msg("Other device"),
 };
-
-/** Simlock reports an Android version as its API level; people know the release. */
-function osVersionLabel(device: InventoryDevice) {
-  if (device.platform === "ios") return device.version ? `iOS ${device.version}` : "iOS";
-  if (!device.version) return "Android";
-  const release = androidReleaseForApiLevel(device.version);
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- platform names and "API" stay English
-  return release ? `Android ${release} · API ${device.version}` : `Android API ${device.version}`;
-}
 
 function LeaseHolder({
   lease,
@@ -86,6 +77,16 @@ function FormFactorIcon({
   return <Icon role="img" aria-label={label} className="size-4 shrink-0 text-muted-foreground" />;
 }
 
+/** Whether QA can lease a Simlock device now, as the inventory and suite lanes show it. */
+export function SimlockStateBadge({ device }: { device: InventoryDevice }) {
+  const m = useMessages();
+  return (
+    <Badge variant={device.state === "ready" && device.enrolled === true ? "success" : "outline"}>
+      {(stateLabels[device.state] && m(stateLabels[device.state])) || device.state}
+    </Badge>
+  );
+}
+
 function DeviceRows({
   devices,
   environmentId,
@@ -93,7 +94,6 @@ function DeviceRows({
   devices: DeviceSimlockInventory["devices"];
   environmentId: EnvironmentId;
 }) {
-  const m = useMessages();
   return (
     <ul className="divide-y divide-border">
       {devices.map((device) => (
@@ -101,11 +101,7 @@ function DeviceRows({
           <div className="flex flex-wrap items-center gap-2">
             {device.formFactor && <FormFactorIcon formFactor={device.formFactor} />}
             <span className="font-medium">{device.name}</span>
-            <Badge
-              variant={device.state === "ready" && device.enrolled === true ? "success" : "outline"}
-            >
-              {(stateLabels[device.state] && m(stateLabels[device.state])) || device.state}
-            </Badge>
+            <SimlockStateBadge device={device} />
             {device.simlockState && device.simlockState !== device.state && (
               <Badge variant="outline">
                 <T>
@@ -120,7 +116,7 @@ function DeviceRows({
             )}
           </div>
           <p className="mt-1 break-all text-xs text-muted-foreground">
-            {osVersionLabel(device)} · {device.id}
+            {qaSimlockOsLabel(device)} · {device.id}
           </p>
           {device.lease && <LeaseHolder lease={device.lease} environmentId={environmentId} />}
           {device.detail && <p className="mt-1 text-sm text-muted-foreground">{device.detail}</p>}

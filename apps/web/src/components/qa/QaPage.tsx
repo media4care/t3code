@@ -156,6 +156,10 @@ function ProjectQa({
   const cancel = useAtomCommand(serverEnvironment.cancelQa);
   const canRun = useAtomValue(serverEnvironment.startQa.permissionAtom(environmentId));
   const pool = useEnvironmentQuery(deviceEnvironment.pool({ environmentId, input: {} }));
+  // Shares the inventory query with the Devices from Simlock panel below.
+  const simlockInventory = useEnvironmentQuery(
+    simlock && connected ? deviceEnvironment.simlockInventory({ environmentId, input: {} }) : null,
+  );
   const setDevice = useAtomCommand(serverEnvironment.setQaDevice);
   const canSetDevice = useAtomValue(serverEnvironment.setQaDevice.permissionAtom(environmentId));
   const canRunAffected = useAtomValue(
@@ -202,6 +206,7 @@ function ProjectQa({
     devices: {
       projectId,
       simlock,
+      simlockDevices: simlockInventory.data?.devices ?? [],
       pool: pool.data?.entries ?? null,
       selections: snapshot?.deviceSelections ?? [],
       canChoose: connected && canSetDevice,

@@ -1,4 +1,5 @@
 import {
+  type DeviceSimlockInventory,
   LOCAL_DEVICE_HOST_ID,
   qaDeviceRequirementKey,
   type DevicePoolEntry,
@@ -73,6 +74,30 @@ const ANDROID_RELEASES: Record<string, string> = {
 /** The Android release for an API level, such as "11" for "30"; null for a level not listed. */
 export function androidReleaseForApiLevel(apiLevel: string) {
   return ANDROID_RELEASES[apiLevel.trim()] ?? null;
+}
+
+type SimlockDevice = DeviceSimlockInventory["devices"][number];
+
+/** Simlock reports an Android version as its API level; people know the release. */
+export function qaSimlockOsLabel(device: Pick<SimlockDevice, "platform" | "version">) {
+  if (device.platform === "ios") return device.version ? `iOS ${device.version}` : "iOS";
+  if (!device.version) return "Android";
+  const release = androidReleaseForApiLevel(device.version);
+  return release ? `Android ${release} · API ${device.version}` : `Android API ${device.version}`;
+}
+
+/** The Simlock devices a physical requirement names by model; a lab can hold several of one. */
+export function qaSimlockRequirementDevices(
+  requirement: QaDeviceRequirement,
+  devices: ReadonlyArray<SimlockDevice>,
+) {
+  if (requirement.type !== "physical" || !requirement.defaultDevice) return [];
+  return devices.filter(
+    (device) =>
+      device.physical &&
+      device.platform === requirement.platform &&
+      device.name === requirement.defaultDevice,
+  );
 }
 
 export function qaOsLabel(platform: QaDeviceRequirement["platform"], os: string) {

@@ -290,10 +290,14 @@ export function qaLaneHeadline({ run, outcome }: QaLaneResult) {
   }
 }
 
-/** A lane's device and OS version, without its variant: "Android tablet · Android 13". */
+/** A lane's device and OS version, without its variant: "Android tablet · Android 13", or "SM-T515" for a physical one. */
 export function qaLaneDeviceLabel(lane: QaLane) {
-  const device = qaDeviceRequirementLabel(lane.requirement);
-  return lane.os ? `${device} · ${qaOsLabel(lane.requirement.platform, lane.os)}` : device;
+  const { requirement, os } = lane;
+  const device =
+    requirement.type === "physical" && requirement.defaultDevice
+      ? requirement.defaultDevice
+      : qaDeviceRequirementLabel(requirement);
+  return os ? `${device} · ${qaOsLabel(requirement.platform, os)}` : device;
 }
 
 export function qaLaneLabel(lane: QaLane) {

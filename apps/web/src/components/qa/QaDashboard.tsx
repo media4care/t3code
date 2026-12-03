@@ -26,6 +26,7 @@ import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
 import type {
   DevicePoolEntry,
+  DeviceSimlockInventory,
   EnvironmentId,
   ProjectId,
   QaApp,
@@ -59,13 +60,19 @@ import {
   type QaLaneResult,
   type QaSuiteGroup,
 } from "@t3tools/client-runtime/qa";
-import { qaDeviceAssignments, qaOsLabel } from "@t3tools/shared/qaDevices";
+import {
+  qaDeviceAssignments,
+  qaOsLabel,
+  qaSimlockOsLabel,
+  qaSimlockRequirementDevices,
+} from "@t3tools/shared/qaDevices";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { QaRunActivity } from "./QaRunProgress";
+import { SimlockStateBadge } from "./QaSimlockInventory";
 import { QaSimlockDevices, QaSuiteDevices } from "./QaSuiteDevices";
 
 export interface QaSuiteDeviceChoices {
@@ -73,6 +80,8 @@ export interface QaSuiteDeviceChoices {
   readonly projectId: string;
   /** Simlock leases each run's devices, so there is nothing to pick from the pool. */
   readonly simlock: boolean;
+  /** Simlock's devices, which physical lanes name by model; empty without Simlock or while it loads. */
+  readonly simlockDevices: DeviceSimlockInventory["devices"];
   /** Null while the device pool loads. */
   readonly pool: ReadonlyArray<DevicePoolEntry> | null;
   readonly selections: ReadonlyArray<QaDeviceSelection>;
@@ -699,6 +708,7 @@ function SuiteRows({
             result={result}
             indented={section.title !== null}
             commit={context.commit}
+            simlockDevices={devices.simlockDevices}
             selected={selected.has(result.lane.key)}
             canRun={canRun && !blockedDevices.has(result.lane.device)}
             onSelect={(on) => {
@@ -744,6 +754,7 @@ function LaneRow({
   result,
   indented,
   commit,
+  simlockDevices,
   selected,
   canRun,
   onSelect,
@@ -753,6 +764,7 @@ function LaneRow({
   result: QaLaneResult;
   indented: boolean;
   commit: string | null;
+  simlockDevices: QaSuiteDeviceChoices["simlockDevices"];
   selected: boolean;
   canRun: boolean;
   onSelect: (selected: boolean) => void;
@@ -761,13 +773,14 @@ function LaneRow({
 }) {
   const { lane, run, outcome } = result;
   const device = run?.devices?.find((candidate) => candidate.requirement === lane.device);
+  const leasable = qaSimlockRequirementDevices(lane.requirement, simlockDevices);
   const label = qaLaneLabel(lane);
   const busy = outcome === "running" || outcome === "queued";
   const headline = qaLaneHeadline(result);
   return (
     <tr className={outcome === "failed" ? "bg-error/5" : ""}>
       <td className={`py-1 pr-2 ${indented ? "pl-14" : "pl-11"}`}>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Checkbox
             aria-label={`Select ${label}`}
             checked={selected}
@@ -775,7 +788,16 @@ function LaneRow({
             onCheckedChange={(checked) => onSelect(checked === true)}
           />
           <span className="whitespace-nowrap font-medium">{qaLaneDeviceLabel(lane)}</span>
-          {device ? (
+          {leasable.length ? (
+            leasable.map((candidate) => (
+              <span key={candidate.id} className="flex min-w-0 items-center gap-1.5">
+                <SimlockStateBadge device={candidate} />
+                <span className="min-w-0 text-xs wrap-anywhere text-muted-foreground">
+                  {lane.os ? candidate.id : `${qaSimlockOsLabel(candidate)} · ${candidate.id}`}
+                </span>
+              </span>
+            ))
+          ) : device ? (
             <>
               <span className="min-w-0 text-xs wrap-anywhere text-muted-foreground">
                 {device.name}

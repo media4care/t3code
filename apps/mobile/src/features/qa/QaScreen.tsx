@@ -27,6 +27,7 @@ import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { deviceEnvironment } from "../../state/device";
 import { serverEnvironment } from "../../state/server";
 import { QaDashboard } from "./QaDashboard";
 import { QaAutomation } from "./QaAutomation";
@@ -78,6 +79,7 @@ export function QaScreen() {
             projectPicker={projectPicker}
             connected={environment?.connection.phase === "connected"}
             environmentLabel={environment?.label ?? "Environment"}
+            simlock={environment?.serverConfig?.settings.qaDeviceSource === "simlock"}
           />
         ) : (
           <Text className="p-6 text-foreground-muted">
@@ -95,17 +97,23 @@ function ProjectQa({
   projectPicker,
   connected,
   environmentLabel,
+  simlock,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
   projectPicker: ReactNode;
   connected: boolean;
   environmentLabel: string;
+  /** Runs lease their devices from this machine's Simlock instead of using its pool. */
+  simlock: boolean;
 }) {
   // Null shows the default branch, which only the server knows.
   const [ref, setRef] = useState<string | null>(null);
   const scope = { projectId, ...(ref ? { ref } : {}) };
   const query = useEnvironmentQuery(serverEnvironment.qaLive({ environmentId, input: scope }));
+  const simlockInventory = useEnvironmentQuery(
+    simlock && connected ? deviceEnvironment.simlockInventory({ environmentId, input: {} }) : null,
+  );
   const deleteCheckout = useAtomCommand(serverEnvironment.deleteQaCheckout);
   const canDeleteCheckout = useAtomValue(
     serverEnvironment.deleteQaCheckout.permissionAtom(environmentId),
@@ -311,6 +319,7 @@ function ProjectQa({
           entries={entries}
           counts={counts}
           snapshot={snapshot}
+          simlockDevices={simlockInventory.data?.devices ?? []}
           canRun={connected && permission && !busy && !running && !snapshot?.batchRunning}
           canCancel={connected && permission && !busy}
           onRun={(suiteId, lanes) => {
