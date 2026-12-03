@@ -71,7 +71,7 @@ export function WorkspaceTabToolbarButtons() {
       <Toolbar.Button
         identifier="workspace-tab-settings"
         accessibilityLabel={
-          badgedTab === "settings" ? rejectedTabLabel(gt("Settings")) : gt("Settings")
+          badgedTab === "settings" ? rejectedTabLabel(gt`Settings`) : gt`Settings`
         }
         badge={badgedTab === "settings" ? REJECTED_BADGE : undefined}
         icon="gearshape"
@@ -98,7 +98,7 @@ export function WorkspaceSectionToolbar({
       {showCompose && sidebarTabs !== "picker" && deviceType !== "duo-unfolded" && !compactTabs ? (
         <Toolbar placement="right">
           <Toolbar.Button
-            accessibilityLabel={gt("New chat")}
+            accessibilityLabel={gt`New chat`}
             icon="square.and.pencil"
             onPress={onNewTask}
           />

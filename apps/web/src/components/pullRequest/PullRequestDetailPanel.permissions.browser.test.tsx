@@ -14,13 +14,18 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { isMacPlatform } from "~/lib/utils";
 import { act, fakeTimers, render } from "../../../test/render";
 
-const { command, permissions, reads, shown } = vi.hoisted(() => ({
+const { command, newThread, permissions, prepareThread, reads, shown } = vi.hoisted(() => ({
   command: vi.fn(),
+  newThread: vi.fn(),
   permissions: { checkout: true, operate: true },
+  prepareThread: vi.fn(),
   reads: { diff: [] as unknown[] },
   shown: { detail: null as PullRequestDetailView | null },
 }));
 
+vi.mock(import("~/hooks/useHandleNewThread"), () => ({
+  useNewThreadHandler: (() => newThread) as never,
+}));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: (_environmentId: unknown, scope: unknown) =>
@@ -32,7 +37,7 @@ vi.mock(import("~/state/sourceControlActions"), async (original) => ({
   ...(await original()),
   usePreparePullRequestThreadAction: (() => ({
     isAllowed: permissions.checkout,
-    run: vi.fn(),
+    run: prepareThread,
     error: null,
   })) as never,
 }));
@@ -77,6 +82,7 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
 }));
 
 import { createWorkspaceFocusController, workspaceAreaProps } from "~/lib/workspaceFocus";
+import { CommandDialog, CommandDialogPopup } from "../ui/command";
 import { useGuideRunStore } from "./guide/guideRunStore";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 
@@ -157,6 +163,8 @@ function setup() {
   reads.diff = [];
   shown.detail = detail;
   command.mockReset();
+  newThread.mockReset();
+  prepareThread.mockReset();
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
   useGuideRunStore.setState(useGuideRunStore.getInitialState());
 }
@@ -357,4 +365,44 @@ it("keeps each pull request's selected detail tab when switching pull requests o
 
   await screen.rerender(show(pr2));
   await expect.element(tabButton("Timeline")).toHaveAttribute("aria-pressed", "true");
+});
+
+it("closes the pull request composer when a command dialog opens and keeps the draft", async () => {
+  setup();
+  shown.detail = {
+    ...detail,
+    capabilities: { ...detail.capabilities, comment: true },
+    viewerPermissions: { ...detail.viewerPermissions, comment: true },
+  };
+  const view = (dialogOpen: boolean) => (
+    <>
+      {panel()}
+      <CommandDialog open={dialogOpen}>
+        <CommandDialogPopup aria-label="Command palette" />
+      </CommandDialog>
+    </>
+  );
+  await using screen = await render(view(false));
+
+  const trigger = page.getByRole("button", { name: "Comment on pull request" });
+  await userEvent.click(trigger);
+  const commentField = page.getByLabelText("Comment on this pull request");
+  await expect.element(commentField).toBeVisible();
+  await userEvent.type(commentField, "Draft comment check");
+  await expect.element(commentField).toHaveValue("Draft comment check");
+
+  await screen.rerender(view(true));
+  await vi.waitFor(() => {
+    const composer = document.querySelector('[aria-label="Pull request composer"]');
+    expect(composer).not.toBeNull();
+    expect(composer).not.toHaveAttribute("data-open");
+  });
+
+  await screen.rerender(view(false));
+  await vi.waitFor(() => {
+    expect(document.querySelector('[data-slot="command-dialog-popup"]')).toBeNull();
+  });
+  await userEvent.click(trigger);
+  await expect.element(commentField).toBeVisible();
+  await expect.element(commentField).toHaveValue("Draft comment check");
 });
