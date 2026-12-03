@@ -241,6 +241,8 @@ export type AgentDeviceCli = Effect.Effect<
 export const make = Effect.fn("SimlockDeviceHost.make")(function* (
   config: SimlockDeviceHostConfig,
   agentDeviceCli: AgentDeviceCli,
+  /** Told when a lease ends without a close, so its open session stops waiting for video. */
+  onLeaseEnded: (leaseId: string) => Effect.Effect<void> = () => Effect.void,
 ) {
   const http = yield* HttpClient.HttpClient;
   const fs = yield* FileSystem.FileSystem;
@@ -513,7 +515,8 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
         error.reason._tag === "StatusCodeError" &&
         error.reason.response.status === 404
       ) {
-        return yield* forget(lease);
+        yield* forget(lease);
+        return yield* onLeaseEnded(lease.leaseId);
       }
       yield* Effect.logWarning("Could not renew Simlock lease", { leaseId: lease.leaseId, error });
     }
@@ -521,6 +524,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
       leaseId: lease.leaseId,
     });
     yield* release(lease);
+    yield* onLeaseEnded(lease.leaseId);
   });
 
   const reserveSlot = slotLock.withPermit(

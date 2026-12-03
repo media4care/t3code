@@ -1327,6 +1327,17 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       releaseIdleClaim,
     }),
     setHostStatus,
+    /** Drops a device its host ended on its own, with every session open on it. */
+    endDevice: (hostId: DeviceHostId, deviceId: string) =>
+      publish((state) => ({
+        ...state,
+        devices: state.devices.filter(
+          (device) => device.hostId !== hostId || device.id !== deviceId,
+        ),
+        sessions: state.sessions.filter(
+          (session) => session.hostId !== hostId || session.deviceId !== deviceId,
+        ),
+      })).pipe(Effect.asVoid),
     withLifecycleLock: lifecycleLock.withPermit,
     refreshHosts: Effect.gen(function* () {
       const summaries = yield* Effect.forEach(hosts.values(), (host) => host.summary);
@@ -1592,10 +1603,11 @@ export const make = Effect.gen(function* () {
           const hostScope = yield* Scope.fork(scope);
           if (host.kind === "simlock") {
             // Closing this scope releases the host's leases back to the pool.
-            const instance = yield* SimlockDeviceHost.make(host, simlockAgentCli(host.id)).pipe(
-              Effect.provideService(Scope.Scope, hostScope),
-              Effect.provide(simlockContext),
-            );
+            const instance = yield* SimlockDeviceHost.make(
+              host,
+              simlockAgentCli(host.id),
+              (leaseId) => service.endDevice(host.id, leaseId),
+            ).pipe(Effect.provideService(Scope.Scope, hostScope), Effect.provide(simlockContext));
             hosts.set(host.id, instance);
             configured.set(host.id, { config: host, scope: hostScope });
             // Ask the gateway now, so a refused token shows in Settings before anyone opens a device.

@@ -190,10 +190,12 @@ const makeHost = (
   pool: Effect.Success<ReturnType<typeof fakePool>>,
   hostConfig: SimlockDeviceHostConfig,
   scope: Scope.Scope,
+  onLeaseEnded?: (leaseId: string) => Effect.Effect<void>,
 ) =>
   SimlockDeviceHost.make(
     hostConfig,
     Effect.succeed({ nodePath: "node", entryPath: "/tools/agent-device.mjs" }),
+    onLeaseEnded,
   ).pipe(
     Effect.provideService(HttpClient.HttpClient, pool.http),
     Effect.provideService(ProcessRunner.ProcessRunner, pool.runner),
@@ -544,13 +546,17 @@ describe("Simlock device host", () => {
     Effect.gen(function* () {
       const pool = yield* fakePool();
       const scope = yield* Scope.make();
-      const host = yield* makeHost(pool, config(), scope);
+      const ended = yield* Deferred.make<string>();
+      const host = yield* makeHost(pool, config(), scope, (id) =>
+        Deferred.succeed(ended, id).pipe(Effect.asVoid),
+      );
       const ready = yield* host.ensureReady(() => Effect.void);
       const [iphone] = (yield* ready.devices.list).devices;
       const leaseId = yield* ready.devices.boot(iphone!);
 
       yield* TestClock.adjust("2 minutes");
       expect(pool.requests).toContain(`POST /v1/leases/${leaseId}/renew`);
+      expect(yield* Deferred.isDone(ended)).toBe(false);
       expect((yield* ready.devices.list).devices.some((device) => device.id === leaseId)).toBe(
         true,
       );
@@ -560,6 +566,7 @@ describe("Simlock device host", () => {
       expect((yield* ready.devices.list).devices.some((device) => device.id === leaseId)).toBe(
         false,
       );
+      expect(yield* Deferred.await(ended)).toBe(leaseId);
       yield* Scope.close(scope, Exit.void);
       expect(pool.ran("close")).toHaveLength(0);
     }).pipe(Effect.scoped, Effect.provide(layer)),
@@ -600,18 +607,27 @@ describe("Simlock device host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
-  it.effect("holds a lease for its full maximum age, then returns it", () =>
+  it.effect("holds a lease for its full maximum age, then returns it and reports it ended", () =>
     Effect.gen(function* () {
       const pool = yield* fakePool();
-      const host = yield* makeHost(pool, config({ maxLeaseMinutes: 5 }), yield* Scope.make());
+      const ended = yield* Deferred.make<string>();
+      const host = yield* makeHost(
+        pool,
+        config({ maxLeaseMinutes: 5 }),
+        yield* Scope.make(),
+        (id) => Deferred.succeed(ended, id).pipe(Effect.asVoid),
+      );
       const ready = yield* host.ensureReady(() => Effect.void);
       const [iphone] = (yield* ready.devices.list).devices;
-      yield* ready.devices.boot(iphone!);
+      const leaseId = yield* ready.devices.boot(iphone!);
 
       yield* TestClock.adjust("299 seconds");
       expect(pool.ran("close")).toHaveLength(0);
+      expect(yield* Deferred.isDone(ended)).toBe(false);
       yield* TestClock.adjust("1 second");
       expect(pool.ran("close")).toHaveLength(1);
+      // The panel's session goes too, instead of retrying a stream that no longer exists.
+      expect(yield* Deferred.await(ended)).toBe(leaseId);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 });
