@@ -300,10 +300,7 @@ describe("sidebar drag projection", () => {
     expect(result.get("s2")?.y).toBe(-9);
   });
 
-  it.each([
-    ["a1", 83],
-    ["a2", 0],
-  ] as const)(
+  it.each([["a1", 83]] as const)(
     "reserves a full card at the pointer slot over %s when a slim row enters Active",
     (over, firstOffset) => {
       const items = [

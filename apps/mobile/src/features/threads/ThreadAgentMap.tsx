@@ -32,7 +32,10 @@ import { useLinkedThreadReach } from "../../state/linkedThread";
 import { useEnvironmentQuery } from "../../state/query";
 import { SubagentStopButton } from "./SubagentStopButton";
 import { ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
-import { subagentThreadTarget, type SubagentThreadTarget } from "./threadAgentsPresentation";
+import {
+  subagentThreadTarget,
+  type SubagentThreadTarget,
+} from "@t3tools/client-runtime/state/thread-subagents";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 
 const STATUS_CLASSES = {

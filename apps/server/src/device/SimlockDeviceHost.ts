@@ -11,6 +11,7 @@ import {
   DeviceOperationError,
   type DevicePlatform,
   type DevicePlatformAvailability,
+  type ServerSettingsError,
   type SettingsSecretValue,
   type SimlockDeviceHostConfig,
 } from "@t3tools/contracts";
@@ -241,6 +242,8 @@ export type AgentDeviceCli = Effect.Effect<
 export const make = Effect.fn("SimlockDeviceHost.make")(function* (
   config: SimlockDeviceHostConfig,
   agentDeviceCli: AgentDeviceCli,
+  /** This host as settings save it now, which may be newer than `config`. */
+  savedConfig: Effect.Effect<SimlockDeviceHostConfig | undefined, ServerSettingsError>,
   /** Told when a lease ends without a close, so its open session stops waiting for video. */
   onLeaseEnded: (leaseId: string) => Effect.Effect<void> = () => Effect.void,
 ) {
@@ -280,7 +283,10 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     });
 
   // Read on each use, so a rotated or unlocked secret applies without rebuilding the host.
-  const currentToken = resolveSimlockToken(secrets, config.gatewayUrl, config, environment).pipe(
+  // The saved token may already belong to a gateway that replaced this host's; resolving it
+  // against the current settings only sends it while this host's gateway is still the saved one.
+  const currentToken = savedConfig.pipe(
+    Effect.flatMap((saved) => resolveSimlockToken(secrets, config.gatewayUrl, saved, environment)),
     Effect.mapError((error) => unavailable(error.message, error)),
     Effect.flatMap((token) =>
       token

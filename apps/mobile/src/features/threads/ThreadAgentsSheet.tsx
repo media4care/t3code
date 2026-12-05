@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ThreadTurnSubagents } from "@t3tools/client-runtime/state/thread-subagents";
+import type {
+  SubagentThreadTarget,
+  ThreadTurnSubagents,
+} from "@t3tools/client-runtime/state/thread-subagents";
 import { type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
@@ -11,7 +14,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { environmentThreadDetails } from "../../state/threads";
 import { ScreenContent } from "../../components/ui/ScreenContent";
-import type { SubagentThreadTarget } from "./threadAgentsPresentation";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { ThreadAgentMap } from "./ThreadAgentMap";
