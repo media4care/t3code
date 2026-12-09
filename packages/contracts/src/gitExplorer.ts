@@ -399,6 +399,8 @@ export class GitExplorerError extends Schema.TaggedError<GitExplorerError>()("Gi
     "invalid-remote",
     "submodule-has-changes",
   ]),
+  /** For `branch-in-use`: the worktree that has the branch checked out. */
+  worktreePath: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
@@ -440,7 +442,9 @@ export class GitExplorerError extends Schema.TaggedError<GitExplorerError>()("Gi
       case "stash-pop-drop-failed":
         return "The stash was applied, but Git could not delete the saved entry. Refresh and delete it separately; do not apply it again.";
       case "branch-in-use":
-        return "This branch is checked out in another worktree.";
+        return this.worktreePath
+          ? `This branch is checked out in the worktree at ${this.worktreePath}. Switch that worktree to another branch first, or work in it there.`
+          : "This branch is checked out in another worktree.";
       case "branch-exists":
         return "A local branch with this name already exists and tracks something else.";
       case "invalid-branch-name":

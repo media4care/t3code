@@ -630,7 +630,7 @@ it.layer(layer)("GitExplorer", (it) => {
       assert.equal(yield* git(["ls-files", "--others", "--exclude-standard"]), "n.txt");
     }),
   );
-  it.effect("discards several reviewed files together and resets a moved submodule", () =>
+  it.effect("discards several reviewed files together and fetches a moved submodule's commit", () =>
     Effect.gen(function* () {
       const { explorer, git, write, fs, path, cwd } = yield* fixture;
       const driver = yield* GitVcsDriver.GitVcsDriver;
@@ -655,12 +655,25 @@ it.layer(layer)("GitExplorer", (it) => {
           "-m",
           message,
         ]);
-      const recorded = yield* gitIn(library, ["rev-parse", "HEAD"]);
       yield* git(["-c", "protocol.file.allow=always", "submodule", "add", library, "lib"]);
       yield* git(["commit", "-m", "add submodule"]);
+      // The branch then records a library commit this checkout's submodule never fetched.
+      yield* gitIn(library, [
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "third",
+      ]);
+      const recorded = yield* gitIn(library, ["rev-parse", "HEAD"]);
+      yield* git(["update-index", "--cacheinfo", `160000,${recorded},lib`]);
+      yield* git(["commit", "-m", "bump submodule"]);
       const head = yield* git(["rev-parse", "HEAD"]);
       const submodule = path.join(cwd, "lib");
-      yield* gitIn(submodule, ["checkout", "-q", "HEAD~1"]);
+      yield* gitIn(submodule, ["config", "protocol.file.allow", "always"]);
       yield* write("hello.txt", "changed\n");
       yield* write("new.txt", "remove\n");
       const files = [

@@ -16,18 +16,14 @@ import {
   EnvironmentAuthorizationError,
   type GitRunStackedActionResult,
 } from "@t3tools/contracts";
-import {
-  checkoutBlockingPaths,
-  describeCheckoutDiscard,
-  describeGitFailure,
-} from "@t3tools/client-runtime/git-explorer";
+import { checkoutBlockingPaths, describeGitFailure } from "@t3tools/client-runtime/git-explorer";
 import { sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import { AsyncResult } from "effect/reactivity";
 
-import * as Dialog from "../components/ui/Dialog";
+import { confirmLocalChangesDiscard } from "../features/git-explorer/confirmLocalChangesDiscard";
 import { useBranches } from "./queries";
 import { threadEnvironment } from "./threads";
 import { vcsActionManager, vcsEnvironment } from "./vcs";
@@ -63,20 +59,6 @@ const selectedThreadStatusRevalidation = createVcsStatusRevalidationAtomFamily({
       AsyncResult.isFailure(result) ? refreshFailureMessage(result.cause) : null,
     ),
 });
-
-function confirmCheckoutDiscard(branch: string, paths: readonly string[]) {
-  const { title, description, pathList } = describeCheckoutDiscard(branch, paths);
-  return new Promise<boolean>((resolve) =>
-    Dialog.confirm({
-      title,
-      message: `${description}\n\n${pathList}`,
-      confirmText: "Discard and switch",
-      destructive: true,
-      onConfirm: () => resolve(true),
-      onCancel: () => resolve(false),
-    }),
-  );
-}
 
 /**
  * Git actions for the selected thread's own folder, or for `repository` when given. A repository
@@ -323,7 +305,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
         const blockingPaths = AsyncResult.isFailure(result)
           ? checkoutBlockingPaths(Cause.squash(result.cause))
           : null;
-        if (blockingPaths && (await confirmCheckoutDiscard(branch, blockingPaths))) {
+        if (blockingPaths && (await confirmLocalChangesDiscard(branch, blockingPaths, "switch"))) {
           result = await checkout(blockingPaths);
         }
         if (AsyncResult.isFailure(result)) {
@@ -410,10 +392,21 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
       "pull",
       m(msg("Pulling latest changes")),
       async ({ thread, cwd }) => {
-        const result = await pull({
-          environmentId: thread.environmentId,
-          input: { cwd },
-        });
+        const runPull = (discardPaths?: readonly string[]) =>
+          pull({
+            environmentId: thread.environmentId,
+            input: { cwd, ...(discardPaths ? { discardPaths } : {}) },
+          });
+        let result = await runPull();
+        const blockingPaths = AsyncResult.isFailure(result)
+          ? checkoutBlockingPaths(Cause.squash(result.cause))
+          : null;
+        if (
+          blockingPaths &&
+          (await confirmLocalChangesDiscard(thread.branch ?? "", blockingPaths, "pull"))
+        ) {
+          result = await runPull(blockingPaths);
+        }
         if (AsyncResult.isFailure(result)) {
           return result;
         }

@@ -1,5 +1,7 @@
 import { uuidv4 } from "../../lib/uuid";
 import * as Dialog from "../../components/ui/Dialog";
+import { checkoutBlockingPaths, describeGitFailure } from "@t3tools/client-runtime/git-explorer";
+import { confirmLocalChangesDiscard } from "../git-explorer/confirmLocalChangesDiscard";
 import { useNavigation } from "@react-navigation/native";
 import { vcsActionLabelText } from "@t3tools/client-runtime/state/vcs";
 import { useGT, useMessages } from "gt-react-native";
@@ -86,9 +88,22 @@ export function DraftThreadHeader(props: {
         },
         onPull: async () => {
           if (!canWriteGit || !props.cwd) return;
-          const result = await pull({ environmentId, input: { cwd: props.cwd } });
+          const cwd = props.cwd;
+          const runPull = (discardPaths?: readonly string[]) =>
+            pull({ environmentId, input: { cwd, ...(discardPaths ? { discardPaths } : {}) } });
+          let result = await runPull();
+          const blockingPaths = AsyncResult.isFailure(result)
+            ? checkoutBlockingPaths(Cause.squash(result.cause))
+            : null;
+          if (blockingPaths) {
+            if (
+              !(await confirmLocalChangesDiscard(props.thread.branch ?? "", blockingPaths, "pull"))
+            )
+              return;
+            result = await runPull(blockingPaths);
+          }
           if (AsyncResult.isFailure(result))
-            Dialog.alert(gt`Could not pull`, String(Cause.squash(result.cause)));
+            Dialog.alert(gt`Could not pull`, describeGitFailure(Cause.squash(result.cause)));
         },
         onRunAction: async (input) => {
           if (!canWriteGit || !props.cwd) return null;
