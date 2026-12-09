@@ -192,7 +192,7 @@ export function useVcsPullAction(scope: SourceControlActionScope) {
         })
       : null,
   );
-  const action = async () => {
+  const action = async (discardPaths?: readonly string[]) => {
     const target = resolveScope(scope);
     if (target === null) {
       return AsyncResult.failure<never, VcsActionUnavailableError>(
@@ -207,7 +207,7 @@ export function useVcsPullAction(scope: SourceControlActionScope) {
     }
     return pull({
       environmentId: target.environmentId,
-      input: { cwd: target.cwd },
+      input: { cwd: target.cwd, ...(discardPaths ? { discardPaths } : {}) },
     });
   };
   return useAction({

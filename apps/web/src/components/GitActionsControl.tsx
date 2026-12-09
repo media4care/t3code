@@ -1,4 +1,9 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  checkoutBlockingPaths,
+  describeCheckoutDiscard,
+  isGitCommandError,
+} from "@t3tools/client-runtime/git-explorer";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
 import { msg, T, useGT, useMessages, Var, select } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -48,6 +53,7 @@ import { RadioGroup } from "~/components/ui/radio-group";
 import { Spinner } from "~/components/ui/spinner";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
+import { requestConfirmDialog } from "~/confirmDialog";
 import {
   buildMenuItems,
   formatGitActionElapsed,
@@ -1367,7 +1373,24 @@ function CheckoutGitActionsControl({
     if (quickAction.kind === "run_pull") {
       void (async () => {
         setInlineSuccess(null);
-        const result = await pullAction.run();
+        let result = await pullAction.run();
+        const blockingPaths =
+          result._tag === "Failure" && !isAtomCommandInterrupted(result)
+            ? checkoutBlockingPaths(squashAtomCommandFailure(result))
+            : null;
+        if (blockingPaths) {
+          const { title, description, pathList } = describeCheckoutDiscard(
+            gitStatusForActions?.refName ?? "",
+            blockingPaths,
+            "pull",
+          );
+          const confirmed =
+            (await requestConfirmDialog(`${title}\n${description}\n\n${pathList}`, {
+              variant: "destructive",
+            })) ?? false;
+          if (!confirmed) return;
+          result = await pullAction.run(blockingPaths);
+        }
         if (result._tag === "Failure") {
           if (isAtomCommandInterrupted(result)) {
             return;
@@ -1378,7 +1401,9 @@ function CheckoutGitActionsControl({
             stackedThreadToast({
               type: "error",
               title: gt`Pull failed`,
-              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+              description:
+                (isGitCommandError(error) ? error.detail : thrownErrorMessage(error, m)) ??
+                gt`An error occurred.`,
               timeout: errorToastTiming.timeout,
               ...(threadToastData !== undefined ? { data: threadToastData } : {}),
             }),

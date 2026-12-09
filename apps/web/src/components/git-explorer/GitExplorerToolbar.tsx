@@ -19,7 +19,13 @@ import {
   Trash2Icon,
   TagIcon,
 } from "lucide-react";
+import {
+  checkoutBlockingPaths,
+  describeCheckoutDiscard,
+  describeGitFailure,
+} from "@t3tools/client-runtime/git-explorer";
 import { useRef, useState } from "react";
+import { requestConfirmDialog } from "~/confirmDialog";
 
 import { gitExplorerEnvironment } from "~/state/git-explorer";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -83,7 +89,10 @@ export function GitExplorerToolbar({
       : busy
         ? "A Git action is in progress."
         : null;
-  const execute = async (action: "push" | "pull" | "fetch" | "stash") => {
+  const execute = async (
+    action: "push" | "pull" | "fetch" | "stash",
+    discardPaths?: readonly string[],
+  ): Promise<void> => {
     if (inFlight.current || unavailable) return;
     inFlight.current = true;
     setPending(action);
@@ -97,8 +106,10 @@ export function GitExplorerToolbar({
         expectedBranch: overview.headBranch,
         ...(action === "stash" ? { message } : {}),
         ...(action === "push" ? { force } : {}),
+        ...(discardPaths ? { filePaths: discardPaths } : {}),
       },
     });
+    let blockingPaths: readonly string[] | null = null;
     if (result._tag === "Success") {
       toastManager.add({ type: "success", title: result.value.message });
       if (action === "stash") {
@@ -108,11 +119,13 @@ export function GitExplorerToolbar({
       if (action === "push") setPushOpen(false);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      toastManager.add({
-        type: "error",
-        title: "Git action failed",
-        description: error instanceof Error ? error.message : "Refresh and try again.",
-      });
+      blockingPaths = action === "pull" && !discardPaths ? checkoutBlockingPaths(error) : null;
+      if (!blockingPaths)
+        toastManager.add({
+          type: "error",
+          title: "Git action failed",
+          description: describeGitFailure(error, "Refresh and try again."),
+        });
     }
     // A failed pull or stash apply can still fetch refs or leave conflict files.
     refresh();
@@ -120,6 +133,19 @@ export function GitExplorerToolbar({
     inFlight.current = false;
     setPending(null);
     onBusyChange(false);
+    if (blockingPaths) {
+      const { title, description, pathList } = describeCheckoutDiscard(
+        overview.headBranch ?? "",
+        blockingPaths,
+        "pull",
+      );
+      if (
+        await requestConfirmDialog(`${title}\n${description}\n\n${pathList}`, {
+          variant: "destructive",
+        })
+      )
+        await execute("pull", blockingPaths);
+    }
   };
   return (
     <>

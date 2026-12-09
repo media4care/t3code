@@ -4710,27 +4710,14 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           .pipe(Effect.flip);
 
         assert.equal(error.reason, "local_changes_would_be_overwritten");
-        assert.deepEqual(error.paths, ["backend/schema.graphql"]);
-        assert.include(error.detail, "Files: backend/schema.graphql.");
+        assert.deepEqual(error.paths, ["backend/schema.graphql", "backend/login.graphql"]);
+        assert.include(error.detail, "Files: backend/schema.graphql, backend/login.graphql.");
 
-        // Untracked files are never discarded; Git then names them instead.
-        const untracked = yield* driver
-          .switchRef({
-            cwd: nested,
-            refName: "login-events",
-            discardPaths: ["backend/schema.graphql"],
-          })
-          .pipe(Effect.flip);
-
-        assert.equal(untracked.reason, "untracked_files_would_be_overwritten");
-        assert.include(untracked.detail, "Files: backend/login.graphql.");
-        assert.equal(
-          yield* fileSystem.readFileString(path.join(cwd, "backend/login.graphql")),
-          "untracked\n",
-        );
-
-        yield* fileSystem.remove(path.join(cwd, "backend/login.graphql"));
-        const result = yield* driver.switchRef({ cwd: nested, refName: "login-events" });
+        const result = yield* driver.switchRef({
+          cwd: nested,
+          refName: "login-events",
+          discardPaths: ["backend/schema.graphql", "backend/login.graphql"],
+        });
 
         assert.equal(result.refName, "login-events");
         assert.equal(
@@ -4760,7 +4747,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
 
         const error = yield* driver.switchRef({ cwd, refName: "feature" }).pipe(Effect.flip);
 
-        assert.match(error.detail, /local changes/i);
+        assert.match(error.detail, /uncommitted changes/i);
         assert.match(error.detail, /commit|stash|discard/i);
         assert.equal(yield* git(cwd, ["branch", "--show-current"]), initialBranch);
       }),

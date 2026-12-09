@@ -2,7 +2,7 @@ import {
   GIT_EXPLORER_RELEASE_REMOTE,
   GitExplorerError,
   gitExplorerReleaseSourceKind,
-  type GitCommandError,
+  GitCommandError,
   type GitExplorerRunActionInput,
   type GitExplorerRunActionResult,
   type GitExplorerCommit,
@@ -49,6 +49,12 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { latestReleaseBranch, nextReleaseTag } from "./gitExplorerRelease.ts";
 
 const MAX_RELEASE_CHANGES = 200;
+
+function describePaths(paths: readonly string[], noun = "file") {
+  const shown = paths.slice(0, 3).join(", ");
+  const more = paths.length > 3 ? ` and ${paths.length - 3} more` : "";
+  return `${paths.length === 1 ? noun : `${noun}s`} ${shown}${more}`;
+}
 /** Where a running release reports its steps; silent unless `release` streams them. */
 class ReleaseProgress extends Context.Reference<
   (event: GitExplorerReleaseEvent) => Effect.Effect<void>
@@ -2090,10 +2096,12 @@ const make = Effect.gen(function* () {
                 });
             }
             const { worktrees } = yield* resolve(input);
-            if (worktrees.some((tree) => tree.branch === localName && tree.path !== cwd))
+            const inUse = worktrees.find((tree) => tree.branch === localName && tree.path !== cwd);
+            if (inUse)
               return yield* new GitExplorerError({
                 operation: input.action,
                 reason: "branch-in-use",
+                worktreePath: inUse.path,
               });
             if (input.action === "switch") {
               yield* git.switchRef({
@@ -2134,7 +2142,7 @@ const make = Effect.gen(function* () {
             };
           }
           if (input.action === "pull") {
-            const result = yield* git.pullCurrentBranch(cwd);
+            const result = yield* git.pullCurrentBranch(cwd, { discardPaths: input.filePaths });
             return {
               message: result.status === "pulled" ? "Pulled successfully." : "Already up to date.",
             };
@@ -2316,24 +2324,47 @@ const make = Effect.gen(function* () {
                     reason: "submodule-has-changes",
                   });
               }
-              if (untracked.length && tracked.length)
-                yield* git.execute({
+              const files = tracked.filter((file) => !gitlinks.includes(file));
+              const discardStep = (stepArgs: string[], fallbackErrorDetail: string) =>
+                git.execute({
                   operation: "GitExplorer.discard",
                   cwd,
-                  args: ["--literal-pathspecs", "clean", "-f", "--", ...untracked],
+                  args: ["--literal-pathspecs", ...stepArgs],
                   env: { GIT_TERMINAL_PROMPT: "0" },
                   timeoutMs: null,
+                  fallbackErrorDetail,
                 });
-              args = tracked.length
-                ? [
-                    "restore",
-                    ...(gitlinks.length ? ["--recurse-submodules"] : []),
-                    "--worktree",
-                    "--",
-                    ...tracked,
-                  ]
-                : ["clean", "-f", "--", ...untracked];
-              break;
+              if (untracked.length)
+                yield* discardStep(
+                  ["clean", "-f", "--", ...untracked],
+                  `Git couldn't delete ${describePaths(untracked)}.`,
+                );
+              if (files.length)
+                yield* discardStep(
+                  ["restore", "--worktree", "--", ...files],
+                  `Git couldn't restore ${describePaths(files)}.`,
+                );
+              // A restore can't move a submodule to a commit it hasn't fetched; `submodule update` fetches it.
+              if (gitlinks.length)
+                yield* discardStep(
+                  ["submodule", "update", "--checkout", "--", ...gitlinks],
+                  "Run git submodule update in a terminal to see why.",
+                ).pipe(
+                  Effect.mapError(
+                    (error) =>
+                      new GitCommandError({
+                        operation: error.operation,
+                        command: error.command,
+                        cwd: error.cwd,
+                        ...(error.reason === undefined ? {} : { reason: error.reason }),
+                        ...(error.exitCode === undefined ? {} : { exitCode: error.exitCode }),
+                        detail: `Couldn't move ${describePaths(gitlinks, "submodule")} to the commit this branch records. ${error.detail}`,
+                        cause: error,
+                      }),
+                  ),
+                );
+              yield* git.invalidateRefs(cwd);
+              return { message: "Selected changes discarded." };
             }
             case "commit": {
               if (!input.message?.trim())
@@ -2370,7 +2401,7 @@ const make = Effect.gen(function* () {
             operation: `GitExplorer.${input.action}`,
             cwd,
             args: [
-              ...(["stage", "unstage", "discard"].includes(input.action)
+              ...(input.action === "stage" || input.action === "unstage"
                 ? ["--literal-pathspecs"]
                 : []),
               ...args,
@@ -2387,15 +2418,13 @@ const make = Effect.gen(function* () {
                 ? "Selected files staged."
                 : input.action === "unstage"
                   ? "Selected files unstaged."
-                  : input.action === "discard"
-                    ? "Selected changes discarded."
-                    : input.action === "commit"
-                      ? input.amend
-                        ? "Amended the latest commit."
-                        : "Committed staged changes."
-                      : input.action === "fetch"
-                        ? "Fetched all remotes."
-                        : result.stdout.trim() || "Changes stashed.",
+                  : input.action === "commit"
+                    ? input.amend
+                      ? "Amended the latest commit."
+                      : "Committed staged changes."
+                    : input.action === "fetch"
+                      ? "Fetched all remotes."
+                      : result.stdout.trim() || "Changes stashed.",
           };
         }),
       );

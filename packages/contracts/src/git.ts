@@ -127,8 +127,14 @@ export const VcsStatusSubscriptionInput = Schema.Struct({
 });
 export type VcsStatusSubscriptionInput = typeof VcsStatusSubscriptionInput.Type;
 
+const GitCheckoutBlockingPaths = Schema.Array(
+  Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(4096)),
+).check(Schema.isMinLength(1), Schema.isMaxLength(2000));
+
 export const VcsPullInput = Schema.Struct({
   cwd: NonBlankString,
+  /** Repository-relative paths, from a `GitCommandError`'s `paths`, to discard first. */
+  discardPaths: Schema.optional(GitCheckoutBlockingPaths),
 });
 export type VcsPullInput = typeof VcsPullInput.Type;
 
@@ -189,10 +195,6 @@ export const VcsRemoveWorktreeInput = Schema.Struct({
 });
 export type VcsRemoveWorktreeInput = typeof VcsRemoveWorktreeInput.Type;
 
-const GitCheckoutBlockingPaths = Schema.Array(
-  Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(4096)),
-).check(Schema.isMinLength(1), Schema.isMaxLength(2000));
-
 export const VcsCreateRefInput = Schema.Struct({
   cwd: NonBlankString,
   refName: GitRefName,
@@ -208,7 +210,7 @@ export type VcsCreateRefResult = typeof VcsCreateRefResult.Type;
 export const VcsSwitchRefInput = Schema.Struct({
   cwd: NonBlankString,
   refName: GitRefName,
-  /** Repository-relative paths, from a `local_changes_would_be_overwritten` error, to reset to HEAD first. */
+  /** Repository-relative paths, from a `GitCommandError`'s `paths`, to discard first. */
   discardPaths: Schema.optional(GitCheckoutBlockingPaths),
 });
 export type VcsSwitchRefInput = typeof VcsSwitchRefInput.Type;

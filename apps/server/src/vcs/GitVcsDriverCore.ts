@@ -570,11 +570,11 @@ const GIT_FAILURE_REASON_PATTERNS: ReadonlyArray<readonly [RegExp, GitCommandFai
   ],
   [/host key verification failed/i, "host_key_unverified"],
   [
-    /Your local changes to the following files would be overwritten by checkout/i,
+    /Your local changes to the following files would be overwritten by (?:checkout|merge)/i,
     "local_changes_would_be_overwritten",
   ],
   [
-    /The following untracked working tree files would be overwritten by checkout/i,
+    /The following untracked working tree files would be overwritten by (?:checkout|merge)/i,
     "untracked_files_would_be_overwritten",
   ],
   [
@@ -609,12 +609,18 @@ const GIT_FAILURE_REASON_DETAILS: Partial<Record<GitCommandFailureReason, string
   config_locked:
     "Another Git process kept the repository's config locked. Wait for it to finish, then retry.",
   local_changes_would_be_overwritten:
-    "Your local changes would be overwritten by switching branches. Commit, stash, or discard them, then switch again.",
+    "Git stopped because it would overwrite uncommitted changes. Commit, stash, or discard them, then try again.",
   untracked_files_would_be_overwritten:
-    "Untracked files would be overwritten by the checkout. Move or delete them, then switch again.",
+    "Git stopped because it would overwrite untracked files. Move or delete them, then try again.",
   branch_checked_out_in_worktree:
     "That branch is already checked out in another worktree. Use that worktree, or switch it to another branch first.",
   ref_not_found: "That branch or commit doesn't exist. Refresh and pick another one.",
+  authentication_failed:
+    "Git could not authenticate with the remote. Check Git credentials or SSH access, then retry.",
+  host_key_unverified:
+    "The remote's SSH host key is not trusted yet. Connect once from a terminal to accept it, then retry.",
+  remote_unreachable:
+    "Git could not reach the remote repository. Check the network and remote URL.",
 };
 
 function gitFailureDetail(reason: GitCommandFailureReason | null, fallback?: string): string {
@@ -626,19 +632,23 @@ function gitFailureDetail(reason: GitCommandFailureReason | null, fallback?: str
 }
 
 // Git lists each blocking file, repository-relative, on a tab-indented line below the
-// diagnostic. A list over the contract's cap is dropped rather than offered partially.
+// diagnostic, with modified and untracked files in separate lists. A list over the
+// contract's cap is dropped rather than offered partially.
 function checkoutBlockingPaths(stderr: string): string[] | null {
-  const lines = stderr.split(/\r?\n/);
-  const start = lines.findIndex((line) =>
-    /^error: (?:Your local changes to the following files|The following untracked working tree files) would be overwritten by checkout:/.test(
-      line,
-    ),
-  );
-  if (start < 0) return null;
   const paths: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    if (!line.startsWith("\t")) break;
-    paths.push(line.slice(1));
+  let listing = false;
+  for (const line of stderr.split(/\r?\n/)) {
+    if (
+      /^error: (?:Your local changes to the following files|The following untracked working tree files) would be overwritten by (?:checkout|merge):/.test(
+        line,
+      )
+    ) {
+      listing = true;
+    } else if (listing && line.startsWith("\t")) {
+      paths.push(line.slice(1));
+    } else {
+      listing = false;
+    }
   }
   return paths.length > 0 && paths.length <= 2000 ? paths : null;
 }
@@ -1570,7 +1580,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           return yield* new GitCommandError({
             ...gitCommandContext(commandInput),
             ...(reason === null ? {} : { reason }),
-            detail: gitFailureDetail(reason),
+            detail: gitFailureDetail(reason, input.fallbackErrorDetail),
             exitCode,
             stdoutLength: stdout.text.length,
             stderrLength: stderr.text.length,
@@ -5248,9 +5258,60 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     };
   });
 
+  // Resets the files Git named as blocking a checkout or merge, deleting the untracked ones.
+  // Git names them relative to the repository root; `top` keeps a nested cwd from re-rooting them.
+  const discardBlockingPaths = Effect.fn("discardBlockingPaths")(function* (
+    operation: string,
+    cwd: string,
+    paths: ReadonlyArray<string>,
+  ) {
+    const pathspecs = paths.map((path) => `:(top,literal)${path}`);
+    const untracked = new Set(
+      (yield* executeGit(
+        `${operation}.listUntracked`,
+        cwd,
+        ["ls-files", "-z", "--others", "--full-name", "--", ...pathspecs],
+        { timeoutMs: 10_000 },
+      )).stdout
+        .split("\0")
+        .filter(Boolean),
+    );
+    const tracked = pathspecs.filter((_, index) => !untracked.has(paths[index]!));
+    if (tracked.length > 0) {
+      yield* executeGit(
+        operation,
+        cwd,
+        [
+          "restore",
+          "--source=HEAD",
+          "--staged",
+          "--worktree",
+          "--pathspec-from-file=-",
+          "--pathspec-file-nul",
+        ],
+        {
+          stdin: tracked.map((pathspec) => `${pathspec}\0`).join(""),
+          timeoutMs: 10_000,
+          fallbackErrorDetail: "Could not discard the local changes." + namePaths(paths),
+        },
+      );
+    }
+    if (untracked.size > 0) {
+      yield* executeGit(
+        `${operation}.untracked`,
+        cwd,
+        ["clean", "-f", "--", ...pathspecs.filter((_, index) => untracked.has(paths[index]!))],
+        {
+          timeoutMs: 10_000,
+          fallbackErrorDetail: "Could not delete the untracked files." + namePaths([...untracked]),
+        },
+      );
+    }
+  });
+
   const pullCurrentBranch: GitVcsDriver.GitVcsDriver["Service"]["pullCurrentBranch"] = Effect.fn(
     "pullCurrentBranch",
-  )(function* (cwd) {
+  )(function* (cwd, pullOptions) {
     const [refName, currentUpstreamRef] = yield* Effect.all(
       [
         readCurrentBranch("GitVcsDriver.pullCurrentBranch.branch", cwd),
@@ -5318,6 +5379,13 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         if (!claimed) yield* Fiber.await(pending.fiber);
       }
     }
+    if (pullOptions?.discardPaths?.length) {
+      yield* discardBlockingPaths(
+        "GitVcsDriver.pullCurrentBranch.discardPaths",
+        cwd,
+        pullOptions.discardPaths,
+      );
+    }
     const beforeSha = yield* runGitStdout(
       "GitVcsDriver.pullCurrentBranch.beforeSha",
       cwd,
@@ -5381,10 +5449,23 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }
     if (result.exitCode !== 0) {
       const reason = classifyGitFailure(result.stderr);
+      const paths =
+        reason === "local_changes_would_be_overwritten" ||
+        reason === "untracked_files_would_be_overwritten"
+          ? checkoutBlockingPaths(result.stderr)
+          : null;
       return yield* new GitCommandError({
         ...gitCommandContext({ operation: "GitVcsDriver.pullCurrentBranch.pull", cwd, args }),
         ...(reason === null ? {} : { reason }),
-        detail: fetchFailureDetail(result.stderr) ?? "git pull failed",
+        ...(paths === null ? {} : { paths }),
+        detail:
+          (fetchFailureDetail(result.stderr) ??
+            gitFailureDetail(
+              reason,
+              /^fatal: Not possible to fast-forward/m.test(result.stderr)
+                ? "This branch and its upstream have diverged. Merge or rebase it, then pull again."
+                : "Git couldn't pull this branch. Run git pull in a terminal to see why.",
+            )) + (paths === null ? "" : namePaths(paths)),
         exitCode: result.exitCode,
         stdoutLength: result.stdout.length,
         stderrLength: result.stderr.length,
@@ -8525,23 +8606,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       yield* refuseOptionLikeRefName("GitVcsDriver.switchRef", input.cwd, checkoutArgs.at(-1));
 
       if (input.discardPaths) {
-        // Git names blocking files relative to the repository root; `top` keeps a nested cwd from re-rooting them.
-        yield* executeGit(
+        yield* discardBlockingPaths(
           "GitVcsDriver.switchRef.discardPaths",
           input.cwd,
-          [
-            "restore",
-            "--source=HEAD",
-            "--staged",
-            "--worktree",
-            "--pathspec-from-file=-",
-            "--pathspec-file-nul",
-          ],
-          {
-            stdin: input.discardPaths.map((path) => `:(top,literal)${path}\0`).join(""),
-            timeoutMs: 10_000,
-            fallbackErrorDetail: "Could not discard the local changes.",
-          },
+          input.discardPaths,
         );
       }
 
@@ -8796,8 +8864,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     pushCurrentBranch: Effect.fnUntraced(function* (cwd, fallbackBranch, options) {
       return yield* withListRefsInvalidation(cwd, pushCurrentBranch(cwd, fallbackBranch, options));
     }),
-    pullCurrentBranch: Effect.fnUntraced(function* (cwd) {
-      return yield* withListRefsInvalidation(cwd, pullCurrentBranch(cwd));
+    pullCurrentBranch: Effect.fnUntraced(function* (cwd, options) {
+      return yield* withListRefsInvalidation(cwd, pullCurrentBranch(cwd, options));
     }),
     readRangeContext,
     getReviewBranchCommits,

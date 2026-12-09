@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { checkoutBlockingPaths, describeGitFailure } from "@t3tools/client-runtime/git-explorer";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -12,6 +13,7 @@ import { gitExplorerEnvironment } from "../../state/git-explorer";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { vcsEnvironment } from "../../state/vcs";
+import { confirmLocalChangesDiscard } from "./confirmLocalChangesDiscard";
 import { gitExplorerTarget, type GitExplorerParams } from "./useGitExplorer";
 
 export function useGitExplorerSync(
@@ -52,7 +54,10 @@ export function useGitExplorerSync(
         ? "Configure an upstream before pulling."
         : null);
 
-  const execute = async (action: "fetch" | "pull") => {
+  const execute = async (
+    action: "fetch" | "pull",
+    discardPaths?: readonly string[],
+  ): Promise<void> => {
     if (!overview || inFlight.current || (action === "pull" ? pullUnavailable : unavailable))
       return;
     inFlight.current = true;
@@ -60,7 +65,7 @@ export function useGitExplorerSync(
     const reportFailure = (error: unknown) =>
       Dialog.alert(
         action === "fetch" ? "Could not fetch" : "Could not pull",
-        error instanceof Error ? error.message : "Refresh and try again.",
+        describeGitFailure(error, "Refresh and try again."),
       );
     const result = await runAction({
       ...target,
@@ -69,13 +74,17 @@ export function useGitExplorerSync(
         action,
         expectedHead: overview.headHash,
         expectedBranch: overview.headBranch,
+        ...(discardPaths ? { filePaths: discardPaths } : {}),
       },
     }).catch((error: unknown) => {
       reportFailure(error);
       return null;
     });
+    let blockingPaths: readonly string[] | null = null;
     if (result && AsyncResult.isFailure(result) && !isAtomCommandInterrupted(result)) {
-      reportFailure(squashAtomCommandFailure(result));
+      const failure = squashAtomCommandFailure(result);
+      blockingPaths = action === "pull" && !discardPaths ? checkoutBlockingPaths(failure) : null;
+      if (!blockingPaths) reportFailure(failure);
     }
     refresh();
     void refreshStatus({
@@ -84,6 +93,11 @@ export function useGitExplorerSync(
     });
     inFlight.current = false;
     setPending(null);
+    if (
+      blockingPaths &&
+      (await confirmLocalChangesDiscard(overview.headBranch ?? "", blockingPaths, "pull"))
+    )
+      await execute("pull", blockingPaths);
   };
   return { pending, unavailable, pullUnavailable, execute };
 }

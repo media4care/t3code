@@ -650,22 +650,32 @@ export function gitExplorerBranchRows(
   return rows;
 }
 
-const isGitCommandError = Schema.is(GitCommandError);
+export const isGitCommandError = Schema.is(GitCommandError);
 
-/** Files whose uncommitted changes made Git refuse a branch switch, or null for any other failure. */
+/** Files whose local changes made Git refuse a switch or pull, or null for any other failure. */
 export function checkoutBlockingPaths(error: unknown): readonly string[] | null {
-  return isGitCommandError(error) && error.reason === "local_changes_would_be_overwritten"
+  return isGitCommandError(error) &&
+    (error.reason === "local_changes_would_be_overwritten" ||
+      error.reason === "untracked_files_would_be_overwritten")
     ? (error.paths ?? null)
     : null;
 }
 
-export function describeCheckoutDiscard(branch: string, paths: readonly string[]) {
+export function describeCheckoutDiscard(
+  branch: string,
+  paths: readonly string[],
+  action: "switch" | "pull" = "switch",
+) {
   const subject = paths.length === 1 ? "this file" : `these ${paths.length} files`;
   const more = paths.length > 8 ? `\n…and ${paths.length - 8} more` : "";
   return {
-    title: `Discard changes and switch to ${branch}?`,
-    description: `Git won't switch because uncommitted changes to ${subject} would be overwritten. Discarding resets ${paths.length === 1 ? "it" : "them"} to the last commit and can't be undone. Other changes are kept.`,
+    title:
+      action === "switch"
+        ? `Discard changes and switch to ${branch}?`
+        : `Discard changes and pull${branch ? ` ${branch}` : ""}?`,
+    description: `Git won't ${action} because it would overwrite local changes to ${subject}. Discarding resets tracked files to the last commit and deletes untracked ones. This can't be undone. Other changes are kept.`,
     pathList: `${paths.slice(0, 8).join("\n")}${more}`,
+    confirmLabel: action === "switch" ? "Discard and switch" : "Discard and pull",
   };
 }
 
