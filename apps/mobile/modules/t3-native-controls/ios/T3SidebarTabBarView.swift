@@ -26,6 +26,9 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
   var showsCompose = false {
     didSet { if showsCompose != oldValue { updateItems() } }
   }
+  var composeLabel = "" {
+    didSet { composeItem.accessibilityLabel = composeLabel.isEmpty ? "New thread" : composeLabel }
+  }
   var appearance = "light" {
     didSet { overrideUserInterfaceStyle = appearance == "dark" ? .dark : .light }
   }

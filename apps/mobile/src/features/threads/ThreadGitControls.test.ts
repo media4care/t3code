@@ -13,7 +13,13 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: state.navigate }),
 }));
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
-vi.mock("../../state/entities", () => ({ useQuietThreadShell: () => state.thread }));
+vi.mock("../../state/entities", () => ({ useThreadShell: () => state.thread }));
+vi.mock("../../state/pull-request-observations", () => ({
+  useReconciledThreadPullRequests: () => [],
+}));
+vi.mock("../../state/use-remote-environment-registry", () => ({
+  useRemoteEnvironmentRuntime: () => null,
+}));
 vi.mock("gt-react-native", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react-native")>();
   const sourceGT = await gt.getGT();

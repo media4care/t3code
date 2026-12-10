@@ -17,7 +17,8 @@ import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
-import { useFloatingWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import {
   badgedTabs,
   releasesBadgeTab,
@@ -34,6 +35,7 @@ const NativeSidebarTabBar = requireNativeView<
     selectedColor: string;
     appearance: string;
     showsCompose: boolean;
+    composeLabel: string;
     onSelectionChange: (event: NativeSyntheticEvent<{ tab: string }>) => void;
     onCompose: () => void;
   }
@@ -58,13 +60,18 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const { colors, colorScheme } = useControlTheme();
   // Floating tabs carry compose in their first slot on every tab, so the tab icons never shift.
   const compact = useFloatingWorkspaceTabs();
-  const onCompose = compact
-    ? () => {
-        Keyboard.dismiss();
-        workspace.dispatch({ type: "select", tab: "threads" });
-        startNewTask();
-      }
-    : undefined;
+  const compose = useWorkspaceCompose();
+  // A split view keeps compose in its sidebar's tab bar, and never in the detail column.
+  const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
+  const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
+  const onCompose =
+    compact || sidebarCompose
+      ? () => {
+          Keyboard.dismiss();
+          workspace.dispatch({ type: "select", tab: "threads" });
+          startNewTask();
+        }
+      : undefined;
   const width =
     props.placement === "column"
       ? undefined
@@ -99,6 +106,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         selectedColor={colors["--color-primary"]}
         appearance={colorScheme}
         showsCompose={onCompose !== undefined}
+        composeLabel={compose?.label ?? ""}
         onCompose={() => onCompose?.()}
         onSelectionChange={({ nativeEvent }) => {
           const tab = tabs.find((candidate) => candidate === nativeEvent.tab);
@@ -109,7 +117,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
           position: "absolute",
           bottom: 0,
           left: compact ? 8 : 0,
-          maxWidth: layout.variant === "medium" ? 280 : undefined,
+          maxWidth: layout.variant === "medium" && !sidebarCompose ? 280 : undefined,
           right: compact ? 12 : 0,
           height: 128,
         }}

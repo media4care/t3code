@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { QaScreen } from "../../qa/QaScreen";
 import { ReleasesScreen } from "../../releases/ReleasesScreen";
 import { InsightsScreen } from "../../insights/InsightsScreen";
@@ -8,7 +9,8 @@ import { GitRepositoriesScreen } from "../../git-explorer/GitExplorerScreen";
 import { WorkflowsScreen } from "../../workflows/WorkflowsScreen";
 
 export function WorkspaceExtraTab(props: {
-  tab: Exclude<NavigationTab, "threads" | "pullRequests" | "issues">;
+  readonly tab: Exclude<NavigationTab, "threads" | "pullRequests" | "issues">;
+  readonly headerTrailing?: ReactNode;
 }) {
   return (
     <>
@@ -28,7 +30,7 @@ export function WorkspaceExtraTab(props: {
       ) : props.tab === "insights" ? (
         <InsightsScreen workspace />
       ) : (
-        <UsageRouteScreen workspace />
+        <UsageRouteScreen workspace headerTrailing={props.headerTrailing} />
       )}
     </>
   );
