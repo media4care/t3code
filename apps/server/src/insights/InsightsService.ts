@@ -222,7 +222,7 @@ const make = Effect.gen(function* () {
     const linked = input.linkedProjects ?? [];
     const linkedAvailable =
       linked.length === 0 ||
-      ((yield* links.enabled) &&
+      (links.disabled === undefined &&
         new Set(linked.map((entry) => entry.environmentId)).size === linked.length &&
         (yield* Effect.forEach(linked, (entry) => links.get(entry.environmentId)).pipe(
           Effect.map((found) => found.every(Option.isSome)),
@@ -817,7 +817,7 @@ const make = Effect.gen(function* () {
       }>`SELECT COALESCE(MAX(through_sequence), 0) AS sequence FROM insights_reports WHERE status IN ('completed', 'empty') AND json_extract(payload_json, '$.scopeKey') = ${scopeKey}`;
       const fromSequence = cursorRows[0]?.sequence ?? 0;
       const linkedProjects = config.linkedProjects ?? [];
-      const linksOn = linkedProjects.length > 0 && (yield* links.enabled);
+      const linksOn = linkedProjects.length > 0 && links.disabled === undefined;
       const shares = 1 + (linksOn ? linkedProjects.length : 0);
       const share = {
         lookbackDays: config.lookbackDays,
