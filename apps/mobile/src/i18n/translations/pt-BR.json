@@ -13119,6 +13119,16 @@
   "008cfd4cecc13fd4": ["Parar o workflow ", ["label"]],
   "c601a451642efad7": ["Parando o agente ", ["label"]],
   "30fce0881e60f363": ["Parar o agente ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " em execução"],
+        "other": [["count"], " em execução"]
+      }
+    ]
+  ],
   "9f8dd2a1ed8088ef": ["Reordenar ", ["title"]],
   "dc00611d101531f3": "Mover para cima e Mover para baixo reordenam dentro desta seção. As outras ações movem entre seções.",
   "667bf02685203ecc": "Fechar organização de threads",

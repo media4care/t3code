@@ -33,6 +33,10 @@ function renderNav() {
 }
 
 it("lists the pages that do not fit the sidebar footer first", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
   await page.viewport(1280, 800);
   await using screen = await renderNav();
 

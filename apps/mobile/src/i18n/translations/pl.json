@@ -14174,6 +14174,16 @@
   "008cfd4cecc13fd4": ["Zatrzymaj workflow ", ["label"]],
   "c601a451642efad7": ["Zatrzymywanie agenta ", ["label"]],
   "30fce0881e60f363": ["Zatrzymaj agenta ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Uruchomione: ", ["count"]],
+        "other": ["Uruchomione: ", ["count"]]
+      }
+    ]
+  ],
   "9f8dd2a1ed8088ef": ["Zmień kolejność ", ["title"]],
   "dc00611d101531f3": "Przenieś w górę i Przenieś w dół zmieniają kolejność w tej sekcji. Pozostałe działania przenoszą między sekcjami.",
   "667bf02685203ecc": "Zamknij uporządkowanie wątków",

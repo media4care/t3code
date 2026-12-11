@@ -13151,6 +13151,16 @@
   "008cfd4cecc13fd4": ["Detener el flujo de trabajo ", ["label"]],
   "c601a451642efad7": ["Deteniendo el agente ", ["label"]],
   "30fce0881e60f363": ["Detener el agente ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en ejecución"],
+        "other": [["count"], " en ejecución"]
+      }
+    ]
+  ],
   "9f8dd2a1ed8088ef": ["Reordenar ", ["title"]],
   "dc00611d101531f3": "Subir y Bajar reordenan dentro de esta sección. Las demás acciones mueven entre secciones.",
   "667bf02685203ecc": "Cerrar Organizar hilos",

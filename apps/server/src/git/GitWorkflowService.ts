@@ -14,6 +14,7 @@ import {
   type VcsCreateWorktreeResult,
   type VcsListRefsInput,
   type VcsListRefsResult,
+  type VcsPullResult,
   type GitManagerServiceError,
   type VcsError,
   type GitPreparePullRequestThreadInput,

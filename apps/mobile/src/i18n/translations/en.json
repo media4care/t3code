@@ -12933,6 +12933,16 @@
   "008cfd4cecc13fd4": ["Stop workflow ", ["label"]],
   "c601a451642efad7": ["Stopping agent ", ["label"]],
   "30fce0881e60f363": ["Stop agent ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running"],
+        "other": [["count"], " running"]
+      }
+    ]
+  ],
   "9f8dd2a1ed8088ef": ["Reorder ", ["title"]],
   "dc00611d101531f3": "Move up and Move down reorder within this section. Other actions move between sections.",
   "667bf02685203ecc": "Close arrange threads",

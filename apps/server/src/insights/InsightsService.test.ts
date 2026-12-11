@@ -56,7 +56,7 @@ const linkedStudio = (responses: Array<InsightsEvidenceResult | "unreachable">) 
   const launches: Array<ThreadLaunch.ThreadLaunchInput> = [];
   const layer = Layer.mergeAll(
     Layer.mock(PeerLinks.PeerLinks)({
-      enabled: Effect.succeed(true),
+      disabled: undefined,
       get: (environmentId) =>
         Effect.succeed(
           environmentId === studio
@@ -98,16 +98,17 @@ const linkedStudio = (responses: Array<InsightsEvidenceResult | "unreachable">) 
 const unlinked = (launches: Array<ThreadLaunch.ThreadLaunchInput> = []) =>
   Layer.mergeAll(
     Layer.mock(PeerLinks.PeerLinks)({
-      enabled: Effect.succeed(false),
+      disabled: "Linked environments are off.",
       get: () => Effect.succeedNone,
     }),
     Layer.mock(PeerMcpClient.PeerMcpClient)({}),
     launcher(launches),
   );
 
-const scheduled = (input: ScheduledTaskUpsertInput) =>
+const scheduled = ({ gateScript, ...input }: ScheduledTaskUpsertInput) =>
   ScheduledTask.make({
     ...input,
+    ...(gateScript == null ? {} : { gateScript }),
     id: input.id ?? ScheduledTaskId.make("test"),
     threadId: null,
     schedule: { type: "fixed_time", timeOfDay: "09:00" },
