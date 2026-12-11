@@ -14,7 +14,7 @@ import {
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { use } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -120,6 +120,10 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const gt = useGT();
 
   useMountThreadFamily(target, "sheet");
+  const runningCount = useAtomValue(
+    environmentThreadShells.quietThreadShellAtom(target),
+    (shell) => shell?.runningSubagentCount ?? 0,
+  );
 
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
     void Haptics.selectionAsync();
@@ -178,17 +182,23 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       className="flex-1"
       // UIKit must inset content beneath the floating translucent iOS header.
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerClassName="px-5 pb-6"
+      contentContainerClassName="gap-4 px-5 pt-2 pb-6"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
       <ThreadAgentMap target={target} onOpen={openChildThread} />
     </ScrollView>
   );
 
+  const count = runningCount;
+  const subtitle =
+    count > 0
+      ? gt`${plural({ count }, { one: part`${{ count }} running`, other: part`${{ count }} running` })}`
+      : undefined;
+
   if (isInspector) {
     return (
       <SheetPane surface="screen">
-        <AppBar title={gt`Agents`} />
+        <AppBar title={gt`Agents`} subtitle={subtitle} />
         <ScreenContent insetHorizontal>{content}</ScreenContent>
       </SheetPane>
     );
@@ -196,7 +206,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt`Agents`} onClose={() => navigation.goBack()} />
+      <SheetHeader title={gt`Agents`} subtitle={subtitle} onClose={() => navigation.goBack()} />
       <ScreenContent>{content}</ScreenContent>
     </View>
   );

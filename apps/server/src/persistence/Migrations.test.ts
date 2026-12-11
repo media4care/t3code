@@ -21,12 +21,12 @@ import {
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
-import Insights from "./Migrations/134_Insights.ts";
-import QaRuns from "./Migrations/135_QaRuns.ts";
-import QaInputs from "./Migrations/136_QaInputs.ts";
-import QaAutomation from "./Migrations/137_QaAutomation.ts";
-import QaRepositories from "./Migrations/138_QaRepositories.ts";
-import QaRunLanes from "./Migrations/139_QaRunLanes.ts";
+import Insights from "./Migrations/136_Insights.ts";
+import QaRuns from "./Migrations/137_QaRuns.ts";
+import QaInputs from "./Migrations/138_QaInputs.ts";
+import QaAutomation from "./Migrations/139_QaAutomation.ts";
+import QaRepositories from "./Migrations/140_QaRepositories.ts";
+import QaRunLanes from "./Migrations/141_QaRunLanes.ts";
 
 const explorerMigrations = [
   ["Insights", Insights],
@@ -37,7 +37,7 @@ const explorerMigrations = [
   ["QaRunLanes", QaRunLanes],
 ] as const;
 
-// Explorer builds recorded their migrations right after upstream's 72, then after its 76, 79, 80, 81, 96, 102, 117, 119, 121, and 126.
+// Explorer builds recorded their migrations right after upstream's 72, then after its 76, 79, 80, 81, 96, 102, 117, 119, 121, 126, 130, and 133.
 const seedExplorer = Effect.fn("test.seedExplorer")(function* (base: number, count: number) {
   yield* runMigrations({ toMigrationInclusive: base - 1 });
   yield* Migrator.make({})({
@@ -73,7 +73,7 @@ const v2TableCount = Effect.gen(function* () {
 
 describe("runMigrations", () => {
   it.effect.each(
-    [73, 77, 80, 81, 82, 97, 103, 118, 120, 122, 127, 131].flatMap((base) =>
+    [73, 77, 80, 81, 82, 97, 103, 118, 120, 122, 127, 131, 134].flatMap((base) =>
       [1, 2, 3, 4, 5, 6].map((count) => [base, count] as const),
     ),
   )("preserves Explorer data when upgrading %s-based migrations through %s", ([base, count]) =>
@@ -103,7 +103,7 @@ describe("runMigrations", () => {
       assert.deepStrictEqual(yield* history, migrationManifest);
       assert.deepStrictEqual(yield* saved, before);
       assert.deepStrictEqual(
-        yield* sql`SELECT created_at FROM effect_sql_migrations WHERE migration_id = 134`,
+        yield* sql`SELECT created_at FROM effect_sql_migrations WHERE migration_id = 136`,
         [{ created_at: "2026-10-30 00:00:00" }],
       );
       const columns = yield* sql<{ name: string }>`PRAGMA table_info(projection_projects)`;
@@ -125,6 +125,7 @@ describe("runMigrations", () => {
     [122, "WorkflowOpenedRunReceipts"],
     [127, "ScheduledRunPromptIndex"],
     [131, "WorkflowRunResultPreviews"],
+    [134, "RefreshLinkLabelSearchText"],
   ] as const)("rolls back a %s-based Explorer upgrade if %s fails", ([base, failing]) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -142,7 +143,7 @@ describe("runMigrations", () => {
   );
 
   it.effect.each(
-    [73, 77, 80, 81, 82, 97, 103, 118, 120, 122, 127, 131].flatMap((base) => [
+    [73, 77, 80, 81, 82, 97, 103, 118, 120, 122, 127, 131, 134].flatMap((base) => [
       [base, "gap"] as const,
       [base, "unknown"] as const,
     ]),
@@ -240,7 +241,7 @@ describe("runMigrations", () => {
   it.effect("keeps QA runs saved before suites ran per device readable", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 138 });
+      yield* runMigrations({ toMigrationInclusive: 140 });
       const suite = {
         id: "maestro",
         name: "Maestro",

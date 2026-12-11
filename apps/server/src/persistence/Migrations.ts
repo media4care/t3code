@@ -1,9 +1,9 @@
-import InsightsMigration from "./Migrations/134_Insights.ts";
-import QaRunsMigration from "./Migrations/135_QaRuns.ts";
-import QaInputsMigration from "./Migrations/136_QaInputs.ts";
-import QaAutomationMigration from "./Migrations/137_QaAutomation.ts";
-import QaRepositoriesMigration from "./Migrations/138_QaRepositories.ts";
-import QaRunLanesMigration from "./Migrations/139_QaRunLanes.ts";
+import InsightsMigration from "./Migrations/136_Insights.ts";
+import QaRunsMigration from "./Migrations/137_QaRuns.ts";
+import QaInputsMigration from "./Migrations/138_QaInputs.ts";
+import QaAutomationMigration from "./Migrations/139_QaAutomation.ts";
+import QaRepositoriesMigration from "./Migrations/140_QaRepositories.ts";
+import QaRunLanesMigration from "./Migrations/141_QaRunLanes.ts";
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -150,6 +150,8 @@ import Migration0130 from "./Migrations/130_CleanMessageSearchIndex.ts";
 import Migration0131 from "./Migrations/131_WorkflowRunResultPreviews.ts";
 import Migration0132 from "./Migrations/132_DropCommandReceiptSequenceIndex.ts";
 import Migration0133 from "./Migrations/133_StripStoredToolOutputImageBytes.ts";
+import Migration0134 from "./Migrations/134_RefreshLinkLabelSearchText.ts";
+import Migration0135 from "./Migrations/135_ScheduledTaskGateScript.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -286,12 +288,14 @@ const migrationEntries = [
   [131, "WorkflowRunResultPreviews", Migration0131],
   [132, "DropCommandReceiptSequenceIndex", Migration0132],
   [133, "StripStoredToolOutputImageBytes", Migration0133],
-  [134, "Insights", InsightsMigration],
-  [135, "QaRuns", QaRunsMigration],
-  [136, "QaInputs", QaInputsMigration],
-  [137, "QaAutomation", QaAutomationMigration],
-  [138, "QaRepositories", QaRepositoriesMigration],
-  [139, "QaRunLanes", QaRunLanesMigration],
+  [134, "RefreshLinkLabelSearchText", Migration0134],
+  [135, "ScheduledTaskGateScript", Migration0135],
+  [136, "Insights", InsightsMigration],
+  [137, "QaRuns", QaRunsMigration],
+  [138, "QaInputs", QaInputsMigration],
+  [139, "QaAutomation", QaAutomationMigration],
+  [140, "QaRepositories", QaRepositoriesMigration],
+  [141, "QaRunLanes", QaRunLanesMigration],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -371,7 +375,7 @@ export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* 
 
 const run = Migrator.make({});
 
-const FIRST_EXPLORER_MIGRATION_ID = 134;
+const FIRST_EXPLORER_MIGRATION_ID = 136;
 const EXPLORER_MIGRATION_NAMES = [
   "Insights",
   "QaRuns",
@@ -381,7 +385,7 @@ const EXPLORER_MIGRATION_NAMES = [
   "QaRunLanes",
 ];
 
-// Explorer shipped its migrations at 73, 77, 80, 81, 82, 97, 103, 118, 120, 122, 127, then 131 before upstream claimed those ids; move them
+// Explorer shipped its migrations at 73, 77, 80, 81, 82, 97, 103, 118, 120, 122, 127, 131, then 134 before upstream claimed those ids; move them
 // past upstream's, keeping their tables and timestamps, and run the upstream migrations they hid.
 const reconcileExplorerMigrations = Effect.fn("reconcileExplorerMigrations")(function* () {
   const sql = yield* SqlClient.SqlClient;

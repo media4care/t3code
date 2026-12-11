@@ -1,4 +1,4 @@
-import { closestCenter, type CollisionDetection } from "@dnd-kit/core";
+import { closestCenter, type CollisionDetection, type Modifier } from "@dnd-kit/core";
 import type { SortingStrategy } from "@dnd-kit/sortable";
 import {
   resolveSidebarDropTarget,
@@ -69,6 +69,28 @@ function groupDragOver(
     crossed.push(id);
   }
   return crossed.findLast(valid) ?? heading.key;
+}
+
+/**
+ * Keeps the rows a lifted group heading carries above the end of the scroll content, measured at
+ * pickup. Carried rows past it grow the scroll range, and autoscroll then chases them without end.
+ */
+export function restrictCarriedRowsToScrollContent(
+  {
+    transform,
+    draggingNodeRect,
+    scrollableAncestors,
+    scrollableAncestorRects,
+  }: Parameters<Modifier>[0],
+  carried: { height: number; contentHeight: number } | null,
+) {
+  const scroller = scrollableAncestors[0];
+  const bounds = scrollableAncestorRects[0];
+  if (!carried || !scroller || !bounds || !draggingNodeRect) return transform;
+  // Modifiers see the on-screen offset; dnd-kit adds the scroll delta afterwards.
+  const contentBottom = bounds.top + carried.contentHeight - scroller.scrollTop;
+  const maximumY = contentBottom - carried.height - draggingNodeRect.bottom;
+  return transform.y > maximumY ? { ...transform, y: maximumY } : transform;
 }
 
 export function createSidebarCollisionDetection(
@@ -243,8 +265,11 @@ export function createSidebarSortingStrategy(input: {
           : slimHeight;
       const moved =
         item.kind === "thread" && item.key === active.key && active.section !== item.section;
+      // A group drag shows no drop hints, so its placeholders keep their empty height.
       return item.kind === "marker" && item.marker.endsWith("placeholder")
-        ? slimHeight
+        ? active.kind === "group"
+          ? (rect?.height ?? 0)
+          : slimHeight
         : moved
           ? fallback
           : (rect?.height ?? fallback);

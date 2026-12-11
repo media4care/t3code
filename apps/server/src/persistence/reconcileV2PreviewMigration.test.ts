@@ -112,12 +112,14 @@ describe("V2 preview upgrade", () => {
         [131, "WorkflowRunResultPreviews"],
         [132, "DropCommandReceiptSequenceIndex"],
         [133, "StripStoredToolOutputImageBytes"],
-        [134, "Insights"],
-        [135, "QaRuns"],
-        [136, "QaInputs"],
-        [137, "QaAutomation"],
-        [138, "QaRepositories"],
-        [139, "QaRunLanes"],
+        [134, "RefreshLinkLabelSearchText"],
+        [135, "ScheduledTaskGateScript"],
+        [136, "Insights"],
+        [137, "QaRuns"],
+        [138, "QaInputs"],
+        [139, "QaAutomation"],
+        [140, "QaRepositories"],
+        [141, "QaRunLanes"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);

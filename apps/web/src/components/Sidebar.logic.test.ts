@@ -677,11 +677,12 @@ describe("Working shelf (beta)", () => {
         group,
         ...(hidden ? { hidden: true } : {}),
       });
-      const heading = (group: string): SidebarListItem => ({
+      const heading = (group: string, collapsed = false): SidebarListItem => ({
         kind: "group",
         key: `heading:${group}`,
         section: "active",
         group,
+        ...(collapsed ? { collapsed: true } : {}),
       });
       // G is open. H is collapsed, so its member draws no row.
       const grouped: readonly SidebarListItem[] = [
@@ -690,7 +691,7 @@ describe("Working shelf (beta)", () => {
         member("g1", "G"),
         member("g2", "G"),
         row("b", "active"),
-        heading("H"),
+        heading("H", true),
         member("h1", "H", true),
         row("c", "active"),
         marker("settled-header"),
@@ -757,7 +758,7 @@ describe("Working shelf (beta)", () => {
         const collapsed = (open: string): readonly SidebarListItem[] => [
           marker("active-placeholder"),
           row("above", "active"),
-          heading("A"),
+          heading("A", true),
           ...["one", "two", "three"].map((key) => member(key, "A", key !== open)),
           row("below", "active"),
         ];
@@ -766,9 +767,9 @@ describe("Working shelf (beta)", () => {
           group: null,
           activeOrder: ["one", "two", "three", "above", "below"],
         });
-        // Up onto a heading with a visible row, the drop lands above the group.
+        // Up onto a collapsed heading, the drop joins the group even with the open thread visible.
         expect(resolveSidebarDropTarget(collapsed("three"), "below", "heading:A")).toMatchObject({
-          group: null,
+          group: "A",
           activeOrder: ["above", "below", "one", "two", "three"],
         });
       });
