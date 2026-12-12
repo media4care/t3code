@@ -195,6 +195,14 @@ describe("qaSimlockRequirementDevices", () => {
     ]);
   });
 
+  it("finds only the unit a lane names by its id", () => {
+    const found = qaSimlockRequirementDevices(
+      { platform: "android", type: "physical", defaultDevice: "R52N509YMQY" },
+      lab,
+    );
+    expect(found.map((entry) => entry.id)).toEqual(["R52N509YMQY"]);
+  });
+
   it("leaves virtual lanes and lanes without a model alone", () => {
     expect(
       qaSimlockRequirementDevices({ platform: "android", defaultDevice: "SM-T515" }, lab),

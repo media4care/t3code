@@ -388,6 +388,7 @@ function AttentionRow({
   canRun,
   onRun,
   onView,
+  simlockDevices,
 }: RunActions & {
   item: QaAttentionItem;
   apps: ReadonlyArray<QaApp>;
@@ -398,7 +399,7 @@ function AttentionRow({
   const title = [
     tested.map((app) => app.name).join(" + "),
     entry.suite.name,
-    lane ? qaLaneLabel(lane) : "",
+    lane ? qaLaneLabel(lane, simlockDevices) : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -906,7 +907,7 @@ function LaneRows({
           {section.lanes.map((result) => {
             const { lane, run, outcome } = result;
             const leasable = qaSimlockRequirementDevices(lane.requirement, simlockDevices);
-            const label = qaLaneLabel(lane);
+            const label = qaLaneLabel(lane, simlockDevices);
             const icon = outcome === "running" ? null : LANE_ICONS[outcome];
             const busy = outcome === "running" || outcome === "queued";
             const headline =
@@ -958,14 +959,11 @@ function LaneRows({
                     </View>
                     <View className="flex-1 gap-0.5">
                       <Text numberOfLines={1} className="font-t3-medium text-sm">
-                        {qaLaneDeviceLabel(lane)}
+                        {qaLaneDeviceLabel(lane, simlockDevices)}
                       </Text>
                       {leasable.length
                         ? leasable.map((candidate) => (
-                            <View
-                              key={candidate.id}
-                              className="flex-row flex-wrap items-center gap-1.5"
-                            >
+                            <View key={candidate.id} className="flex-row items-center gap-1.5">
                               <SimlockState device={candidate} />
                               <Text
                                 numberOfLines={1}
@@ -975,6 +973,12 @@ function LaneRows({
                                   ? candidate.id
                                   : `${qaSimlockOsLabel(candidate)} · ${candidate.id}`}
                               </Text>
+                              {leasable.length > 1 &&
+                              run?.devices?.some((used) => used.deviceId === candidate.id) ? (
+                                <Text className="shrink-0 text-xs text-foreground-muted">
+                                  · Last run
+                                </Text>
+                              ) : null}
                             </View>
                           ))
                         : null}

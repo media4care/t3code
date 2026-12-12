@@ -131,6 +131,12 @@ export const leaseFromSimlock = Effect.fn("QaService.leaseFromSimlock")(function
         new SimlockLeaseError({ detail: "Simlock printed a lease T3 Code cannot read.", cause }),
     ),
   );
+  // A lane can name one unit by its id; `--device` may match only models, so check what came back.
+  const named = requirement.type === "physical" ? requirement.defaultDevice : undefined;
+  if (named && ![device.spec.model, device.driverDeviceId, device.address].includes(named))
+    return yield* new SimlockLeaseError({
+      detail: `Simlock leased ${device.spec.model} ${device.driverDeviceId}, but this lane names ${named}.`,
+    });
   return {
     device: {
       requirement: options.key,
