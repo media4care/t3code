@@ -3,6 +3,7 @@ import {
   qaCombinedStatus,
   qaRemoteOf,
   qaSuiteLanes,
+  type DeviceSimlockInventory,
   type EnvironmentId,
   type QaApp,
   type QaLane,
@@ -262,13 +263,18 @@ export function qaDashboard(
   return { entries, counts };
 }
 
-/** What a suite run per device leads with: "Running 1 of 4", "1 of 4 failed", "4 of 4 passed". */
+/** What a suite run per device leads with: "1 running · 2 of 4 passed", "1 of 4 failed", "4 of 4 passed". */
 export function qaLanesHeadline(lanes: ReadonlyArray<QaLaneResult>) {
   const total = lanes.length;
-  const running = lanes.findIndex(({ outcome }) => outcome === "running");
-  if (running !== -1) return `Running ${running + 1} of ${total}`;
   const count = (outcome: QaLaneOutcome) => lanes.filter((lane) => lane.outcome === outcome).length;
-  if (count("queued")) return `${count("queued")} of ${total} queued`;
+  if (count("running") || count("queued"))
+    return [
+      count("running") ? `${count("running")} running` : null,
+      count("queued") ? `${count("queued")} queued` : null,
+      `${count("passed")} of ${total} passed`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   if (count("failed")) return `${count("failed")} of ${total} failed`;
   const notRun = count("not-run") + count("never");
   if (notRun === total) return count("never") === total ? "Never run" : "Not run";
@@ -290,18 +296,24 @@ export function qaLaneHeadline({ run, outcome }: QaLaneResult) {
   }
 }
 
-/** A lane's device and OS version, without its variant: "Android tablet · Android 13", or "SM-T515" for a physical one. */
-export function qaLaneDeviceLabel(lane: QaLane) {
+/**
+ * A lane's device and OS version, without its variant: "Android tablet · Android 13", or "SM-T515"
+ * for a physical one, also when it names one unit by its Simlock id.
+ */
+export function qaLaneDeviceLabel(
+  lane: QaLane,
+  simlockDevices: DeviceSimlockInventory["devices"] = [],
+) {
   const { requirement, os } = lane;
-  const device =
-    requirement.type === "physical" && requirement.defaultDevice
-      ? requirement.defaultDevice
-      : qaDeviceRequirementLabel(requirement);
+  const named = requirement.type === "physical" ? requirement.defaultDevice : undefined;
+  const device = named
+    ? (simlockDevices.find((unit) => unit.physical && unit.id === named)?.name ?? named)
+    : qaDeviceRequirementLabel(requirement);
   return os ? `${device} · ${qaOsLabel(requirement.platform, os)}` : device;
 }
 
-export function qaLaneLabel(lane: QaLane) {
-  const device = qaLaneDeviceLabel(lane);
+export function qaLaneLabel(lane: QaLane, simlockDevices: DeviceSimlockInventory["devices"] = []) {
+  const device = qaLaneDeviceLabel(lane, simlockDevices);
   return lane.variant ? `${device} · ${lane.variant.name}` : device;
 }
 
@@ -584,6 +596,15 @@ export const QA_STEP_LABELS: Record<QaRunStepId, string> = {
   report: "Read test report",
 };
 
+/** What a running run is doing, so one stuck waiting for a device does not read as running tests. */
+const QA_RUNNING_STEP_LABELS: Record<QaRunStepId, string> = {
+  checkout: "Updating checkout",
+  setup: "Running setup",
+  devices: "Waiting for device",
+  command: "Running tests",
+  report: "Reading report",
+};
+
 export const QA_STEP_STATUS_LABELS: Record<QaRunStep["status"], string> = {
   pending: "not started",
   running: "running",
@@ -662,7 +683,10 @@ export function qaRunSummary(run: QaRun) {
 /** The outcome a suite card leads with: counts from the report when there is one, then how long it took. */
 export function qaRunHeadline(run: QaRun | undefined) {
   if (!run) return "Never run";
-  if (run.status === "running") return "Running";
+  if (run.status === "running") {
+    const step = run.steps?.find((candidate) => candidate.status === "running");
+    return step ? QA_RUNNING_STEP_LABELS[step.id] : "Running";
+  }
   const summary = run.summary;
   const outcome = summary?.failures
     ? `${summary.failures} failed of ${summary.tests}`

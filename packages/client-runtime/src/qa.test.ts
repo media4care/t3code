@@ -134,7 +134,10 @@ it("sums up a suite run per device from each lane's latest run, ignoring older s
       { id: "kickpi", platform: "android", type: "physical", defaultDevice: "KP1" },
     ],
   };
-  expect(qaSuiteLanes(benches).map(qaLaneDeviceLabel)).toEqual(["SM-T515 · Android 11", "KP1"]);
+  expect(qaSuiteLanes(benches).map((lane) => qaLaneDeviceLabel(lane))).toEqual([
+    "SM-T515 · Android 11",
+    "KP1",
+  ]);
 
   const failed = { ...ios, status: "failed" as const, exitCode: 1 };
   expect(qaLanesHeadline(qaDashboard([phones], [...passed, failed]).entries[0]!.lanes)).toBe(
@@ -152,7 +155,7 @@ it("sums up a suite run per device from each lane's latest run, ignoring older s
   ).entries[0]!;
   expect(running.lanes.map(({ outcome }) => outcome)).toEqual(["running", "never", "queued"]);
   expect(running.category).toBe("running");
-  expect(qaLanesHeadline(running.lanes)).toBe("Running 1 of 3");
+  expect(qaLanesHeadline(running.lanes)).toBe("1 running · 1 queued · 0 of 3 passed");
   expect(qaDashboard([phones], [single]).entries[0]?.category).toBe("never");
 });
 
@@ -361,6 +364,15 @@ it("leads a suite card with its outcome, and dates runs in 24-hour time relative
   const passed = run(suites[0]!, "passed");
   expect(qaRunHeadline(undefined)).toBe("Never run");
   expect(qaRunHeadline(run(suites[0]!, "running"))).toBe("Running");
+  expect(
+    qaRunHeadline({
+      ...run(suites[0]!, "running"),
+      steps: [
+        { id: "checkout", status: "done", startedAt: null, finishedAt: null },
+        { id: "devices", status: "running", startedAt: null, finishedAt: null },
+      ],
+    }),
+  ).toBe("Waiting for device");
   expect(qaRunHeadline(passed)).toBe("Command passed · 1m 0s");
   expect(qaRunHeadline({ ...passed, summary: { tests: 298, failures: 0, skipped: 2 } })).toBe(
     "296 passed · 2 skipped · 1m 0s",
