@@ -2087,6 +2087,62 @@ setInterval(() => {}, 1000);`),
     }).pipe(Effect.provide(layer), Effect.scoped),
   );
 
+  it.live("leases the one unit a physical lane names by serial, by its model and OS", () =>
+    Effect.gen(function* () {
+      const setup = yield* fixture(
+        "",
+        [
+          {
+            ...flows,
+            devices: [
+              { id: "t515", platform: "android", type: "physical", defaultDevice: "R52N509YMQY" },
+            ],
+          },
+        ],
+        {},
+        {},
+        { qaDeviceSource: "simlock" },
+      );
+      const { service, bin } = yield* withSimlock(
+        setup,
+        fakeSimlock(`if (process.argv.includes("list")) {
+  process.stdout.write(JSON.stringify([
+    { driverDeviceId: "R52N51B9Y0L", physical: true, spec: { model: "SM-T515", osVersion: "30" } },
+    { driverDeviceId: "R52N509YMQY", physical: true, spec: { model: "SM-T515", osVersion: "28" } },
+  ]));
+  process.exit(0);
+}
+process.stdout.write(JSON.stringify({
+  device: { driverDeviceId: "R52N509YMQY", physical: true,
+    spec: { platform: "android", model: "SM-T515", osVersion: "28" } },
+  lease: { id: "lse_4" },
+}) + "\\n");
+setInterval(() => {}, 1000);`),
+      );
+      const { id } = yield* service.start({ projectId, suiteId: flows.id });
+      const finished = yield* completed(service, id);
+      assert.equal(finished.run.status, "passed");
+      assert.deepEqual(
+        JSON.parse(yield* setup.fs.readFileString(setup.path.join(bin, "args.json"))),
+        [
+          "--local",
+          "lease",
+          "--platform",
+          "android",
+          "--device",
+          "SM-T515",
+          "--os",
+          "28",
+          "--physical",
+          "--agent-id",
+          `t3-qa-${id}-t515`,
+          "--timeout",
+          "30m",
+        ],
+      );
+    }).pipe(Effect.provide(layer), Effect.scoped),
+  );
+
   it.live("records a run as not run when Simlock is missing or cannot lease a device", () =>
     Effect.gen(function* () {
       const ran = "require('node:fs').writeFileSync('ran.txt', '')";

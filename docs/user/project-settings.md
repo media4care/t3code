@@ -272,8 +272,9 @@ cannot lease by OS version, so a device with `os` that Simlock leases on another
 version is recorded as not run; use this machine's devices for those. A model can
 match several lab units, which then share one lane. To give each unit its own lane, list
 it as its own `physical` device with its Simlock device ID, such as its serial, as
-`defaultDevice`. The QA tab still shows it by model and OS version. A run that Simlock
-leases another unit for is recorded as not run. The run
+`defaultDevice`. QA then leases that unit's model on its exact OS version, and the QA tab
+still shows it by model. If two units share a model and OS version, a run that Simlock
+leases the other one for is recorded as not run. The run
 returns its devices when it ends, and Simlock wipes them. Commands receive the same
 variables, with the simulator's UDID or the emulator's serial as the device ID, plus
 the variables Simlock provides, such as `SIMLOCK_IOS_DEVICE_SET`. Simlock keeps its

@@ -27,6 +27,17 @@ const Grant = Schema.Struct({
   lease: Schema.Struct({ id: Schema.String }),
 });
 const decodeGrant = Schema.decodeUnknownEffect(Schema.fromJsonString(Grant));
+const decodeUnits = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        driverDeviceId: Schema.String,
+        physical: Schema.Boolean,
+        spec: Schema.Struct({ model: Schema.String, osVersion: Schema.optionalKey(Schema.String) }),
+      }),
+    ),
+  ),
+);
 const decodeFailure = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })),
 );
@@ -40,12 +51,40 @@ export class SimlockLeaseError extends Schema.TaggedError<SimlockLeaseError>()(
   }
 }
 
-function leaseArguments(requirement: QaDeviceRequirement, agentId: string, timeout: string) {
-  const shape = requirement.defaultDevice
-    ? ["--device", requirement.defaultDevice]
-    : requirement.formFactor && requirement.formFactor !== "other"
-      ? ["--class", requirement.formFactor]
-      : [];
+/** The model and OS of the one enrolled unit a physical lane names by its serial, if it does. */
+const findUnit = Effect.fn("QaService.findSimlockUnit")(function* (
+  serial: string,
+  path: string | undefined,
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const units = yield* spawner
+    .string(
+      ChildProcess.make("simlock", ["--local", "list"], {
+        stdin: "ignore",
+        stderr: "ignore",
+        env: path ? { PATH: path } : {},
+        extendEnv: true,
+      }),
+    )
+    .pipe(Effect.flatMap(decodeUnits), Effect.option);
+  if (Option.isNone(units)) return undefined;
+  const unit = units.value.find((entry) => entry.physical && entry.driverDeviceId === serial);
+  return unit ? { model: unit.spec.model, os: unit.spec.osVersion } : undefined;
+});
+
+function leaseArguments(
+  requirement: QaDeviceRequirement,
+  unit: { readonly model: string; readonly os: string | undefined } | undefined,
+  agentId: string,
+  timeout: string,
+) {
+  const shape = unit
+    ? ["--device", unit.model, ...(unit.os ? ["--os", unit.os] : [])]
+    : requirement.defaultDevice
+      ? ["--device", requirement.defaultDevice]
+      : requirement.formFactor && requirement.formFactor !== "other"
+        ? ["--class", requirement.formFactor]
+        : [];
   return [
     // This machine's worker, so the device it grants is one the suite's command can reach.
     "--local",
@@ -81,14 +120,21 @@ export const leaseFromSimlock = Effect.fn("QaService.leaseFromSimlock")(function
   ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const named = requirement.type === "physical" ? requirement.defaultDevice : undefined;
+  // `--device` matches only models, so a lane naming one unit leases its model on its exact OS.
+  const unit = named ? yield* findUnit(named, options.path) : undefined;
   const child = yield* spawner
     .spawn(
-      ChildProcess.make("simlock", leaseArguments(requirement, options.agentId, options.timeout), {
-        stdin: "ignore",
-        env: options.path ? { PATH: options.path } : {},
-        extendEnv: true,
-        forceKillAfter: "10 seconds",
-      }),
+      ChildProcess.make(
+        "simlock",
+        leaseArguments(requirement, unit, options.agentId, options.timeout),
+        {
+          stdin: "ignore",
+          env: options.path ? { PATH: options.path } : {},
+          extendEnv: true,
+          forceKillAfter: "10 seconds",
+        },
+      ),
     )
     .pipe(
       Effect.mapError((cause) =>
@@ -131,8 +177,7 @@ export const leaseFromSimlock = Effect.fn("QaService.leaseFromSimlock")(function
         new SimlockLeaseError({ detail: "Simlock printed a lease T3 Code cannot read.", cause }),
     ),
   );
-  // A lane can name one unit by its id; `--device` may match only models, so check what came back.
-  const named = requirement.type === "physical" ? requirement.defaultDevice : undefined;
+  // Two units of one model can share an OS version, so check the unit that came back.
   if (named && ![device.spec.model, device.driverDeviceId, device.address].includes(named))
     return yield* new SimlockLeaseError({
       detail: `Simlock leased ${device.spec.model} ${device.driverDeviceId}, but this lane names ${named}.`,
